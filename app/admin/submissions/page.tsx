@@ -1,5 +1,7 @@
 "use client";
 
+import AiArtworkBadge from "@/components/AiArtworkBadge";
+import { hasAiImageSignals } from "@/lib/aiArtworkPolicy";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -107,12 +109,12 @@ function CreationDetails({ submission }: { submission: Submission }) {
           {submission.metadataUri && <div><dt className="text-xs text-[var(--faint-text)]">Metadata URI</dt><dd className="mt-1 break-all font-mono text-xs leading-5">{submission.metadataUri}</dd></div>}
           {!!submission.attributes?.length && <div><dt className="text-xs text-[var(--faint-text)]">Traits</dt><dd className="mt-1 flex flex-wrap gap-2">{submission.attributes.map((attribute, index) => <span key={index} className="rounded-lg border border-[var(--border-soft)] px-3 py-2 text-xs">{attribute.trait_type}: {attribute.value}</span>)}</dd></div>}
         </>}
-        <div><dt className="text-xs text-[var(--faint-text)]">Creator’s stated method</dt><dd className="mt-1 font-semibold">{methods[submission.creationMethod ?? "UNKNOWN"]}</dd></div>
+        <div><dt className="text-xs text-[var(--faint-text)]">Creation classification</dt><dd className="mt-1 font-semibold">{methods[submission.creationMethod ?? "UNKNOWN"]}</dd></div>
         {!isNft && <div><dt className="text-xs text-[var(--faint-text)]">Human-made declaration</dt><dd className="mt-1">{submission.humanMadeDeclaration === true ? "The creator declared this artwork human-made." : "No human-made declaration was provided."}</dd></div>}
         <div><dt className="text-xs text-[var(--faint-text)]">Creation process</dt><dd className="mt-1 whitespace-pre-wrap break-words leading-6 text-[var(--muted-text)]">{submission.creationProcess?.trim() || "The creator did not provide creation details."}</dd></div>
       </dl>
       <div className="mt-5 border-t border-[var(--border-soft)] pt-4">
-        <h4 className="text-sm">{screening?.status === "FLAGGED" ? "Possible AI signals — review required" : "Image screening — human review required"}</h4>
+        <h4 className="text-sm">{hasAiImageSignals(screening) ? isNft ? "AI signals detected · AI badge required" : "AI signals detected · ART BAZZAR publication blocked" : "Image screening · human review required"}</h4>
         {screening ? (
           <>
             <p className="mt-2 text-sm leading-6 text-[var(--muted-text)]">{screening.summary}</p>
@@ -144,7 +146,7 @@ function ReviewCard({ submission, onReview }: {
   const [artReviewConfirmed, setArtReviewConfirmed] = useState(false);
   const submitting = useRef(false);
   const isNft = submission.itemType === "NFT";
-  const artRequirementsMet = submission.humanMadeDeclaration === true && submission.creationMethod === "HUMAN" && (submission.creationProcess?.trim().length ?? 0) >= 30 && submission.screening != null && submission.imageUrl.startsWith("/api/uploads/");
+  const artRequirementsMet = !hasAiImageSignals(submission.screening) && submission.humanMadeDeclaration === true && submission.creationMethod === "HUMAN" && (submission.creationProcess?.trim().length ?? 0) >= 30 && submission.screening != null && submission.imageUrl.startsWith("/api/uploads/");
 
   async function review(nextDecision: ReviewDecision) {
     if (submitting.current) return;
@@ -191,7 +193,7 @@ function ReviewCard({ submission, onReview }: {
           ) : (
             <div className="art-placeholder absolute inset-0"><span className="art-placeholder-shape" aria-hidden="true" /><span className="text-xs">Preview unavailable</span></div>
           )}
-          <span className="absolute left-4 top-4 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs font-semibold backdrop-blur-md">{isNft ? "NFT collection" : "ART BAZZAR"}</span>
+          <AiArtworkBadge creationMethod={hasAiImageSignals(submission.screening) ? "AI_GENERATED" : submission.creationMethod} className="!left-auto right-3" /><span className="absolute left-4 top-4 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs font-semibold backdrop-blur-md">{isNft ? "NFT collection" : "ART BAZZAR"}</span>
           {submission.imageUrl && !imageFailed && <a href={submission.imageUrl} target="_blank" rel="noreferrer" className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-2 text-xs font-semibold backdrop-blur-md">View full image <ArrowUpRight size={14} aria-hidden="true" /></a>}
         </div>
         <div className="min-w-0 p-5 sm:p-7">
@@ -214,13 +216,13 @@ function ReviewCard({ submission, onReview }: {
             {isNft && submission.contractAddress && <div className="col-span-2 min-w-0"><dt className="text-xs text-[var(--faint-text)]">Collection contract</dt><dd className="mt-1 break-all font-mono text-xs leading-5">{submission.contractAddress}</dd></div>}
           </dl>
           <CreationDetails submission={submission} />
-          {isNft && <CollectionImageGallery images={submission.collectionImages} />}
+          {isNft && <CollectionImageGallery images={submission.collectionImages} creationMethod={submission.creationMethod} />}
           {submission.status === "PENDING" ? (
             <div className="mt-6 border-t border-[var(--border-soft)] pt-5">
               {!isNft && !artRequirementsMet && <p className="mb-5 rounded-xl border border-[#EF476F]/25 bg-[#EF476F]/5 p-4 text-sm leading-6 text-[var(--page-text)]">This application cannot be approved. Ask the creator to resubmit with a human-made declaration, at least 30 characters describing the creation process, and an uploaded artwork image with a screening report. You can reject this application with that feedback.</p>}
               {!isNft && <label className="mb-5 flex items-start gap-3 rounded-xl border border-[var(--border-soft)] p-4 text-sm leading-6"><input id={`art-review-confirmed-${submission.id}`} type="checkbox" checked={artReviewConfirmed} onChange={(event) => setArtReviewConfirmed(event.target.checked)} disabled={decision !== null || !artRequirementsMet} className="mt-1 h-4 w-4 shrink-0 accent-[#b55fbe] disabled:opacity-50" /><span>I reviewed the artwork and creation details and found sufficient evidence that it is human-made.</span></label>}
               <label htmlFor={`review-note-${submission.id}`} className="text-sm font-semibold">Review note</label>
-              <p id={`review-help-${submission.id}`} className="mt-1 text-xs leading-5 text-[var(--faint-text)]">{isNft ? "Required for rejection; optional for approval. The creator can see this note." : "For approval, explain the evidence behind your human-made assessment in at least 20 characters. If a possible AI signal is a false positive, explain why. Rejection requires a reason. The creator can see this note."}</p>
+              <p id={`review-help-${submission.id}`} className="mt-1 text-xs leading-5 text-[var(--faint-text)]">{isNft ? "Required for rejection; optional for approval. The creator can see this note." : "For approval, explain the evidence behind your human-made assessment in at least 20 characters. Detected AI work cannot be approved in ART BAZZAR. Direct classification concerns to support. Rejection requires a reason. The creator can see this note."}</p>
               <textarea id={`review-note-${submission.id}`} aria-describedby={`review-help-${submission.id}`} value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} disabled={decision !== null} placeholder="Share your feedback with the creator…" className="mt-3 w-full resize-y rounded-xl border border-[var(--border-soft)] bg-[var(--chip-bg)] px-4 py-3 text-sm leading-6 text-[var(--page-text)] placeholder:text-[var(--faint-text)] focus:outline-none focus:ring-2 focus:ring-[#b55fbe]/40 disabled:opacity-60" />
               <p className="mt-1 text-right text-xs text-[var(--faint-text)]">{note.length}/1,000</p>
               {isNft && <p className="mt-2 text-xs leading-5 text-[var(--muted-text)]">Approval publishes this collection entry in the marketplace. Minting and contract deployment are separate steps.</p>}

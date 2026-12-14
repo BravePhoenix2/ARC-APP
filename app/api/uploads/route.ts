@@ -6,6 +6,7 @@ import { getCreatorSession } from "@/lib/creatorSession";
 import { limitedBody } from "@/lib/requestBody";
 import { ImageValidationError, maxAccountImageBytes, maxImageBytes as maxFileSize, prepareUploadedImage } from "@/lib/imageUpload";
 import { saveUploadBytes, removeUploadObject, UploadStorageError } from "@/lib/uploadStorage";
+import { screenArtwork } from "@/lib/artworkScreening";
 
 export const runtime = "nodejs";
 
@@ -35,7 +36,11 @@ async function handlePOST(request: NextRequest) {
     if (!(file instanceof File) || file.size === 0 || file.size > maxFileSize) return NextResponse.json({ error: "Upload an image up to 4 MB." }, { status: 400 });
     const limit = form.get("itemType") === "NFT" ? 200 : 30;
     await checkUploadBudget(prisma, session.userId, session.walletAddress, file.size, limit);
-    const { data, mimeType, screening } = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type);
+    const { data, mimeType, screening: metadata } = await prepareUploadedImage(Buffer.from(await file.arrayBuffer()), file.type);
+    // Scan each upload once, including every image in an NFT folder. Reusing
+    // this server-owned result keeps 100-image publication within request limits.
+    const screening = ["NFT", "WEB2_ART"].includes(String(form.get("itemType")))
+      ? await screenArtwork(data, mimeType, metadata) : metadata;
     const stored = await saveUploadBytes(data, mimeType); storedKey = stored.storageKey;
     const image = await prisma.$transaction(async (tx) => {
       // Repeat quota reads atomically with insertion so concurrent uploads

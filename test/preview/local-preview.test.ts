@@ -128,12 +128,21 @@ test("a local Art preview returns screening without saving an image or submissio
   assert.deepEqual(Object.keys(result), ["screening"]);
 });
 
-test("NFT previews never send images to the pixel detector", async () => {
+test("NFT previews run the same pixel detector and retain AI signals", async () => {
   Object.assign(process.env, { ARTIQ_AI_PIXEL_SCREENING: "true", SIGHTENGINE_API_USER: "test-user", SIGHTENGINE_API_SECRET: "test-secret" });
-  globalThis.fetch = async () => { assert.fail("NFT preview called an external service"); };
+  let calls = 0;
+  globalThis.fetch = async (_url, init) => {
+    calls++;
+    assert.ok(init?.body instanceof FormData);
+    assert.equal(init.body.get("models"), "genai");
+    return Response.json({ status: "success", type: { ai_generated: 0.99 } });
+  };
   const response = await POST(request({ itemType: "NFT" }));
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).screening.provider, undefined);
+  const report = (await response.json()).screening;
+  assert.equal(calls, 1);
+  assert.equal(report.provider.status, "COMPLETED");
+  assert.equal(report.status, "FLAGGED");
 });
 
 test("preview enforces file signatures, image size, and supported types", async () => {

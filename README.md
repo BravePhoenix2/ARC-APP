@@ -406,7 +406,7 @@ ARTIQ_LOCAL_PREVIEW=true npm run dev -- --hostname 127.0.0.1
 
 Open `/apply?type=WEB2_ART`. Preview uploads and applications stay in the browser;
 nothing is published. Art preview images use the configured screening service.
-NFT previews use metadata checks only. This mode requires a local development
+NFT previews use the same enabled pixel detector and metadata checks. This mode requires a local development
 server and loopback host, and cannot be enabled in a production build. For a
 temporary public tunnel, explicitly allow only its generated HTTPS origin:
 
@@ -558,11 +558,13 @@ expose a creator's private sign-in email.
 Uploaded files are checked on the server for known generation declarations in
 PNG, JPEG, and WebP metadata. This reads supported metadata containers, not image
 pixels. Metadata can be removed or edited; C2PA-like declarations are unverified,
-and missing signals do not establish human authorship. Every art application
-requires review. Reviewers must inspect the image and creation details, confirm
+and missing signals do not establish human authorship. ART BAZZAR submissions with
+AI-generation signals are automatically declined, remain private, and include a
+reason directing the creator to NFTs and support for classification concerns.
+Other art applications require review. Reviewers must inspect the image and creation details, confirm
 they have sufficient evidence of human authorship, and write an assessment of at
-least 20 characters before publishing. Flags are evidence for review, not automatic
-rejection. Older art applications missing this evidence need to be resubmitted.
+least 20 characters before publishing. Review approval cannot override a detected
+AI result. Older art applications missing evidence need to be resubmitted.
 
 Optional pixel analysis uses [Sightengine](https://dashboard.sightengine.com/signup).
 Create a free account you control, verify its email if requested, and add the
@@ -575,13 +577,29 @@ SIGHTENGINE_API_SECRET=your_api_secret
 ```
 
 Restart the server after changing these settings. Never prefix these credentials
-with `NEXT_PUBLIC_` or commit them. Enabling this sends original-art images to
-Sightengine when an application is submitted; the form discloses this processing.
-NFT applications do not trigger the external pixel model. The `genai` model score
-flags possible AI use at 0.8 or above, never certifies an image as human-made, and
-can produce false positives and negatives. Missing credentials, disabled screening,
-or provider failures retain local checks and mandatory human review. Reports show
-whether the pixel service completed, was unavailable, or was not configured.
+with `NEXT_PUBLIC_` or commit them. Enabling this sends sanitized NFT and ART BAZZAR
+uploads to Sightengine during upload; NFT image URLs are sent to the provider for
+analysis at submission without fetching those URLs on the app server. The form
+discloses this processing. Each folder image is screened separately and completed
+server-owned results are reused at publication. The `genai` model score of 0.8 or
+above, or known generation metadata, triggers the AI policy. Detection can produce
+false positives and negatives and never certifies human authorship.
+
+NFTs remain welcome: detected or creator-declared AI use adds a top-corner **AI**
+badge across marketplace/gallery cards, details, image series, creator profiles,
+watchlists, My NFTs, trending drops, and Daily Muse. If any series image triggers
+the policy, the collection is classified as AI-generated. Unflagged images are not
+certified human-made. Existing declared AI collections get the badge immediately;
+this change does not bulk rescan or remove existing published work. Linked image
+hosts can change their bytes after a scan; use uploads for a retained image.
+
+When pixel screening is enabled, unavailable/missing credentials or a provider
+failure blocks new NFT publication until a retry succeeds. Art can save privately
+as pending, but approval requires a completed scan. ART BAZZAR AI results are saved
+as rejected applications without publishing an item or exposing the image.
+When pixel screening is explicitly disabled, metadata checks, AI declarations,
+automatic rejection of detected metadata, and human review remain active. Reports
+distinguish completed analysis, unavailable service, and missing configuration.
 
 Pixel screening is disabled by default. Adding this integration does not create
 or activate an external service account.

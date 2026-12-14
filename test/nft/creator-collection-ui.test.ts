@@ -15,7 +15,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXM
 let renderer: ReactTestRenderer | undefined;
 let destinations: string[];
 let submitted: Record<string, unknown>[];
-let responseStatus: "APPROVED" | "PENDING";
+let responseStatus: "APPROVED" | "PENDING" | "REJECTED";
 let includeItemId: boolean;
 let walletRequests: number;
 let history: Array<Record<string, unknown>>;
@@ -154,4 +154,16 @@ test("ART BAZZAR keeps human review and does not use the NFT creation fee or red
   assert.deepEqual(destinations, []);
   assert.equal(walletRequests, 0);
   assert.match(visibleText(), /was submitted for review/);
+});
+
+test("automatically declined art shows the rejection instead of a pending-review success", async () => {
+  responseStatus = "REJECTED"; includeItemId = false;
+  await render("WEB2_ART"); await fillDetails();
+  await fill("creation-process", "I drew the original artwork by hand with ink and paper.");
+  await act(async () => renderer!.root.findByProps({ id: "human-made-declaration" }).props.onChange({ target: { checked: true } }));
+  await act(async () => { await renderer!.root.findByProps({ id: "art-image" }).props.onChange({ target: { files: [new File([png], "painting.png", { type: "image/png" })] } }); });
+  await submit();
+  assert.match(visibleText(), /This artwork was declined/);
+  assert.doesNotMatch(visibleText(), /was submitted for review/);
+  assert.deepEqual(destinations, []);
 });

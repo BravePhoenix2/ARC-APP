@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { sameOrigin } from "@/lib/walletAuth";
 import { getCreatorSession } from "@/lib/creatorSession";
 import { parseSubmission, SubmissionValidationError } from "@/lib/submissionValidation";
-import { screenArtwork } from "@/lib/artworkScreening";
+import { savedArtworkScreening, screenArtwork, type ArtworkScreeningReport } from "@/lib/artworkScreening";
 import { savedImageScreening } from "@/lib/imageScreening";
+import { artAiRejectionNote, hasAiImageSignals } from "@/lib/aiArtworkPolicy";
 import { loadUploadBytes } from "@/lib/uploadStorage";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { limitedJson } from "@/lib/requestBody";
@@ -34,34 +35,47 @@ async function handlePOST(request: NextRequest) {
   try {
     const input = parseSubmission(await limitedJson(request, 65_536));
     const { images, ...details } = input;
-    if (images.length) {
-      const owned = await prisma.uploadedImage.count({ where: { id: { in: images.map((image) => image.imageUrl.split("/").pop()!) }, OR: [{ ownerUserId: session.userId }, ...(session.walletAddress ? [{ ownerWallet: session.walletAddress }] : [])] } });
-      if (owned !== images.length) return NextResponse.json({ error: "Every series image must be uploaded by your account." }, { status: 400 });
-    }
     // Only original art waits for human review. NFT setup is published directly
     // and its on-chain collection is created by the separate paid deployment.
     if (input.itemType === "WEB2_ART") {
       const pending = await prisma.submission.count({ where: { creatorId: session.userId, itemType: "WEB2_ART", status: "PENDING" } });
       if (pending >= 20) return NextResponse.json({ error: "You already have 20 applications awaiting review." }, { status: 429 });
     }
-    let screening: Prisma.InputJsonValue | undefined;
+    const reports: ArtworkScreeningReport[] = [];
+    const pixelRequired = process.env.ARTIQ_AI_PIXEL_SCREENING === "true";
     if (input.imageUrl.startsWith("/api/uploads/")) {
-      const image = await prisma.uploadedImage.findFirst({ where: { id: input.imageUrl.split("/").pop(), OR: [{ ownerUserId: session.userId }, ...(session.walletAddress ? [{ ownerWallet: session.walletAddress }] : [])] } });
-      if (!image) return NextResponse.json({ error: "Upload your artwork image again." }, { status: 400 });
-      if (input.itemType === "WEB2_ART") {
-        // Reuse only the server's original metadata report. Public image bytes
-        // are stripped, so recomputing metadata from them would erase flags.
-        screening = await screenArtwork(await loadUploadBytes(image), image.mimeType, savedImageScreening(image.screening));
-        await prisma.uploadedImage.update({ where: { id: image.id }, data: { screening } });
-      } else if (image.screening) screening = image.screening;
+      const ids = (images.length ? images.map((image) => image.imageUrl) : [input.imageUrl]).map((url) => url.split("/").pop()!);
+      const uploads = await prisma.uploadedImage.findMany({ where: { id: { in: ids }, OR: [{ ownerUserId: session.userId }, ...(session.walletAddress ? [{ ownerWallet: session.walletAddress }] : [])] }, select: { id: true, mimeType: true, screening: true } });
+      if (uploads.length !== ids.length) return NextResponse.json({ error: images.length ? "Every series image must be uploaded by your account." : "Upload your artwork image again." }, { status: 400 });
+      const pending = uploads.filter((image) => savedArtworkScreening(image.screening)?.provider.status !== "COMPLETED");
+      // New folders are screened during upload. Bound retries for old/failed
+      // scans instead of starting 100 external requests inside one submission.
+      if (pixelRequired && pending.length > 2) return NextResponse.json({ error: "Some series images still need AI screening. Upload those images again before publishing.", code: "AI_SCREENING_REQUIRED" }, { status: 503, headers: privateHeaders });
+      for (const image of uploads) {
+        const cached = savedArtworkScreening(image.screening);
+        const stored = cached?.provider.status === "COMPLETED" || (cached && !pixelRequired) ? null
+          : await prisma.uploadedImage.findUniqueOrThrow({ where: { id: image.id } });
+        const report = stored ? await screenArtwork(await loadUploadBytes(stored), image.mimeType, savedImageScreening(image.screening)) : cached!;
+        if (report !== cached) await prisma.uploadedImage.update({ where: { id: image.id }, data: { screening: report } });
+        reports.push(report);
+      }
+    } else reports.push(await screenArtwork(input.imageUrl, "image/jpeg"));
+    const detectedAi = reports.some(hasAiImageSignals);
+    const screening = reports.find(hasAiImageSignals) ?? reports[0];
+    // A provider outage is never a clean result. ART BAZZAR may save a private
+    // pending application; approval is blocked until screening is complete.
+    if (input.itemType === "NFT" && pixelRequired && reports.some((report) => report.provider.status !== "COMPLETED")) {
+      return NextResponse.json({ error: "AI screening is temporarily unavailable. Your images are saved; retry before publishing this collection.", code: "AI_SCREENING_UNAVAILABLE" }, { status: 503, headers: privateHeaders });
     }
+    const declined = input.itemType === "WEB2_ART" && detectedAi;
+    const creationMethod = detectedAi && input.itemType === "NFT" ? "AI_GENERATED" : details.creationMethod;
     const submission = await prisma.$transaction(async (tx) => {
       if (input.itemType === "WEB2_ART") {
         const pending = await tx.submission.count({ where: { creatorId: session.userId, itemType: "WEB2_ART", status: "PENDING" } });
         if (pending >= 20) throw new Error("PENDING_LIMIT");
       }
       const application = await tx.submission.create({
-        data: { ...details, imageCount: images.length || 1, ...(images.length ? { collectionImages: { create: images.map((image, index) => ({ ...image, position: index + 1 })) } } : {}), ...(screening ? { screening } : {}), creatorId: session.userId, status: input.itemType === "NFT" ? "APPROVED" : "PENDING" },
+        data: { ...details, creationMethod, imageCount: images.length || 1, ...(images.length ? { collectionImages: { create: images.map((image, index) => ({ ...image, position: index + 1 })) } } : {}), ...(screening ? { screening: screening as Prisma.InputJsonValue } : {}), creatorId: session.userId, status: input.itemType === "NFT" ? "APPROVED" : declined ? "REJECTED" : "PENDING", ...(declined ? { reviewNote: artAiRejectionNote, reviewedBy: "system:ai-screening", reviewedAt: new Date() } : {}) },
         include: { collectionImages: { orderBy: { position: "asc" } } },
       });
       if (input.itemType === "NFT") await publishSubmission(tx, application);

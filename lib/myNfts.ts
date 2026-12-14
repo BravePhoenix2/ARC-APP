@@ -1,7 +1,7 @@
 import { isAddress, parseAbi, type Address } from "viem";
 
 export type MintedCollection = {
-  id: string; title: string; imageUrl: string; contractAddress: string | null; nftKind?: string | null;
+  id: string; title: string; imageUrl: string; contractAddress: string | null; nftKind?: string | null; creationMethod?: string | null;
 };
 export const mintedNftAbi = parseAbi([
   "function mintedByWallet(address) view returns (uint256)",

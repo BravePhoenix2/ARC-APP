@@ -33,4 +33,4 @@ export function readMuseNotebook(value: unknown): MusePage[] {
 export function stampMuse(pages: MusePage[], day: string, itemId: string): MusePage[] {
   return readMuseNotebook([...pages, { day, items: [itemId] }]);
 }
-export type DailyMuseData = { day: string; nextAt: string; theme: string; prompt: string; items: { id: string; itemType: "NFT" | "WEB2_ART"; title: string; imageUrl: string | null; creator: { id: string; username: string | null; walletAddress: string | null } }[] };
+export type DailyMuseData = { day: string; nextAt: string; theme: string; prompt: string; items: { id: string; itemType: "NFT" | "WEB2_ART"; title: string; imageUrl: string | null; creationMethod?: string | null; creator: { id: string; username: string | null; walletAddress: string | null } }[] };

@@ -1,5 +1,5 @@
 export const MAX_COLLECTION_IMAGES = 100;
-export type CollectionImageInput = { imageUrl: string; filename: string };
+export type CollectionImageInput = { imageUrl: string; filename: string; aiDetected?: boolean };
 export function parseCollectionImages(value: unknown): CollectionImageInput[] {
   if (value == null) return [];
   if (!Array.isArray(value) || value.length > MAX_COLLECTION_IMAGES) throw new Error(`Upload at most ${MAX_COLLECTION_IMAGES} images per collection.`);

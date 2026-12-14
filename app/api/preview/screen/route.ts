@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { localPreviewRequestAllowed } from "@/lib/localPreview";
 import { limitedBody } from "@/lib/requestBody";
 import { imageMime, maxImageBytes } from "@/lib/imageUpload";
-import { screenImage } from "@/lib/imageScreening";
 import { screenArtwork } from "@/lib/artworkScreening";
 
 export const runtime = "nodejs";
@@ -30,7 +29,7 @@ async function handlePOST(request: NextRequest) {
     const mimeType = imageMime(data);
     if (!mimeType || file.type !== mimeType) return NextResponse.json({ error: "Use a PNG, JPEG, or WebP image." }, { status: 400, headers: privateHeaders });
     recentChecks.push(now);
-    const screening = itemType === "WEB2_ART" ? await screenArtwork(data, mimeType) : screenImage(data, mimeType);
+    const screening = await screenArtwork(data, mimeType);
     return NextResponse.json({ screening }, { headers: privateHeaders });
   } catch (error) {
     const tooLarge = error instanceof Error && error.message === "BODY_TOO_LARGE";

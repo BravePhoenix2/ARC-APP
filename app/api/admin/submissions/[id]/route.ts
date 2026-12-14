@@ -5,6 +5,8 @@ import { getCreatorSession } from "@/lib/creatorSession";
 import { sameOrigin } from "@/lib/walletAuth";
 import { limitedJson } from "@/lib/requestBody";
 import { publishSubmission } from "@/lib/publishSubmission";
+import { hasAiImageSignals } from "@/lib/aiArtworkPolicy";
+import { savedArtworkScreening } from "@/lib/artworkScreening";
 
 async function handlePATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const params = await context.params;
@@ -34,6 +36,8 @@ async function handlePATCH(request: NextRequest, context: { params: Promise<{ id
       if (application.status !== "PENDING") throw new Error("ALREADY_REVIEWED");
       if (decision === "APPROVED" && application.itemType === "NFT" && application.contractAddress) throw new Error("NFT_DEPLOYMENT_REQUIRED");
       if (decision === "APPROVED" && application.itemType === "WEB2_ART") {
+        if (hasAiImageSignals(application.screening)) throw new Error("ART_AI_DETECTED");
+        if (process.env.ARTIQ_AI_PIXEL_SCREENING === "true" && savedArtworkScreening(application.screening)?.provider.status !== "COMPLETED") throw new Error("ART_SCREENING_REQUIRED");
         if (!application.humanMadeDeclaration || application.creationMethod !== "HUMAN" || !application.creationProcess || application.creationProcess.trim().length < 30 || !application.screening || !application.imageUrl.startsWith("/api/uploads/")) throw new Error("ART_EVIDENCE_REQUIRED");
         if (artReviewConfirmed !== true || !note || note.length < 20) throw new Error("ART_REVIEW_REQUIRED");
       }
@@ -51,6 +55,8 @@ async function handlePATCH(request: NextRequest, context: { params: Promise<{ id
     });
     return NextResponse.json({ submission }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof Error && error.message === "ART_AI_DETECTED") return NextResponse.json({ error: "AI-generation signals were detected. This work cannot be published in ART BAZZAR; it may be submitted as an NFT with an AI badge." }, { status: 409 });
+    if (error instanceof Error && error.message === "ART_SCREENING_REQUIRED") return NextResponse.json({ error: "AI image screening must complete before this artwork can be approved. Ask the creator to resubmit when screening is available." }, { status: 409 });
     if (error instanceof Error && error.message === "NFT_DEPLOYMENT_REQUIRED") return NextResponse.json({ error: "This application includes an unverified existing contract. Ask the creator to resubmit without it, then deploy from the approved collection page." }, { status: 409 });
     if (error instanceof Error && error.message === "ART_EVIDENCE_REQUIRED") return NextResponse.json({ error: "This art application needs the creator's human-made declaration, process details, and a screened upload. Ask the creator to submit it again." }, { status: 409 });
     if (error instanceof Error && error.message === "ART_REVIEW_REQUIRED") return NextResponse.json({ error: "Review the creation details, confirm sufficient evidence of human authorship, and explain your decision in at least 20 characters." }, { status: 400 });

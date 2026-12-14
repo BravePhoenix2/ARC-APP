@@ -1,5 +1,6 @@
 "use client";
 
+import AiArtworkBadge from "@/components/AiArtworkBadge";
 import DailyMuse from "@/components/DailyMuse";
 import Link from "next/link";
 import Image from "next/image";
@@ -70,7 +71,7 @@ function ItemCard({ item }: { item: MarketplaceItem }) {
 
   return (
     <div className="relative"><div className="absolute right-3 top-3 z-20"><WatchlistButton itemId={item.id} compact /></div><Link prefetch={false} href={isNft ? `/nfts/${item.id}` : `/art/${item.id}`} className="gallery-card block cursor-pointer overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#b55fbe]">
-      <div className="gallery-card-media relative aspect-square bg-[var(--chip-bg)]">
+      <div className="gallery-card-media relative aspect-square bg-[var(--chip-bg)]"><AiArtworkBadge creationMethod={item.creationMethod} />
         {item.imageUrl ? (
           <Image src={item.imageUrl} alt={item.title} fill unoptimized={!item.imageUrl.startsWith("/api/uploads/")} sizes="(min-width: 1280px) 22vw, (min-width: 640px) 30vw, 45vw" className="object-cover" />
         ) : (
@@ -81,7 +82,7 @@ function ItemCard({ item }: { item: MarketplaceItem }) {
         )}
         {badge && (
           <span
-            className="absolute left-3 top-3 z-10 rounded px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.05em]"
+            className="absolute bottom-3 left-3 z-10 rounded px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.05em]"
             style={{ backgroundColor: badge.bg, color: badge.text }}
           >
             {item.status}

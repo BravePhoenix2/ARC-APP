@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { screenArtwork } from "../../lib/artworkScreening";
+import { savedArtworkScreening, screenArtwork } from "../../lib/artworkScreening";
+import { hasAiImageSignals } from "../../lib/aiArtworkPolicy";
 
 const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=", "base64");
 const environmentKeys = ["ARTIQ_AI_PIXEL_SCREENING", "SIGHTENGINE_API_USER", "SIGHTENGINE_API_SECRET"] as const;
@@ -92,8 +93,33 @@ test("an enabled pixel model receives image bytes and a high score flags for rev
   assert.equal(report.status, "FLAGGED");
   assert.deepEqual(report.provider, { name: "sightengine", status: "COMPLETED", score: 0.8 });
   assert.ok(report.signals.some((entry) => entry.code === "PIXEL_MODEL_FLAG"));
-  assert.match(report.summary, /[Rr]eview/);
+  assert.match(report.summary, /AI badge.*ART BAZZAR.*declined/);
   assertPrivate(report);
+});
+
+test("linked NFT images are sent to the detector without fetching the URL on the app server", async () => {
+  enablePixelScreening();
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://api.sightengine.com/1.0/check.json");
+    assert.ok(init?.body instanceof FormData);
+    assert.equal(init.body.get("url"), "https://images.example.com/collection.png");
+    assert.equal(init.body.get("media"), null);
+    return providerResponse({ status: "success", type: { ai_generated: 0.95 } });
+  };
+  assert.equal(hasAiImageSignals(await screenArtwork("https://images.example.com/collection.png", "image/png")), true);
+});
+
+test("saved detector results validate scores and keep metadata flags independent of the model", async () => {
+  enablePixelScreening();
+  globalThis.fetch = async () => providerResponse({ status: "success", type: { ai_generated: 0.79 } });
+  const clean = await screenArtwork(image, "image/png");
+  assert.equal(hasAiImageSignals(clean), false);
+  assert.equal(savedArtworkScreening(clean)?.provider.score, 0.79);
+  assert.equal(savedArtworkScreening({ ...clean, provider: { ...clean.provider, score: 2 } }), undefined);
+  assert.equal(savedArtworkScreening({ ...clean, provider: { ...clean.provider, score: "0.99" } }), undefined);
+  const flagged = await screenArtwork(flaggedImage(), "image/png");
+  assert.equal(hasAiImageSignals(flagged), true);
+  assert.equal(hasAiImageSignals({ status: "FLAGGED", signals: [{ code: "METADATA_INCOMPLETE" }] }), false);
 });
 
 test("a low model score still requires human review and never certifies authorship", async () => {

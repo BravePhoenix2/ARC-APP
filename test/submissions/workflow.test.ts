@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test, before, after } from "node:test";
+import { test, before, after, afterEach } from "node:test";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -31,6 +31,7 @@ let ownerCookie: string;
 let reviewerCookie: string;
 let reviewerId: string;
 let otherCookie: string;
+const originalFetch = globalThis.fetch;
 
 async function cookie(walletAddress: string) {
   const token = randomBytes(32).toString("hex");
@@ -66,6 +67,7 @@ before(async () => {
   ownerCookie = await cookie(owner); reviewerCookie = await emailReviewerCookie(); otherCookie = await cookie(other);
 });
 after(async () => { await db?.$disconnect(); rmSync(directory, { recursive: true, force: true }); });
+afterEach(() => { globalThis.fetch = originalFetch; process.env.ARTIQ_AI_PIXEL_SCREENING = "false"; });
 
 test("a folder series stays private until creation and publishes distinct ordered token images without review", async () => {
   const images = [];
@@ -360,7 +362,7 @@ test("landing trending drops select four published NFTs and advance at the next 
     const first = await response.json();
     assert.deepEqual(first.items.map((item: { id: string }) => item.id), ["trending-4", "trending-3", "trending-2", "trending-1"]);
     assert.equal(first.nextAt, "2030-01-01T13:00:00.000Z");
-    assert.deepEqual(Object.keys(first.items[0]).sort(), ["id", "imageUrl", "status", "title"]);
+    assert.deepEqual(Object.keys(first.items[0]).sort(), ["creationMethod", "id", "imageUrl", "status", "title"]);
     Date.now = () => Date.parse("2030-01-01T12:59:59.000Z");
     assert.deepEqual((await (await GET(request("/api/trending"))).json()).items, first.items);
     Date.now = () => Date.parse("2030-01-01T13:00:00.000Z");
@@ -420,4 +422,114 @@ test("failed NFT publication rolls back its accepted submission and creator chan
   } finally {
     await db.$executeRawUnsafe("DROP TRIGGER test_reject_nft_publication");
   }
+});
+
+const scanPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWOwr9jyHwAE0AJrq3udBQAAAABJRU5ErkJggg==", "base64");
+function pixelModel(scores: number[]) {
+  process.env.ARTIQ_AI_PIXEL_SCREENING = "true";
+  process.env.SIGHTENGINE_API_USER = "test-api-user";
+  process.env.SIGHTENGINE_API_SECRET = "test-api-secret";
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, "https://api.sightengine.com/1.0/check.json");
+    const score = scores[Math.min(calls++, scores.length - 1)];
+    return Response.json({ status: "success", type: { ai_generated: score } });
+  };
+  return () => calls;
+}
+async function scannedUpload(itemType = "NFT") {
+  const form = new FormData(); form.set("file", new File([scanPng], "scan.png", { type: "image/png" })); form.set("itemType", itemType);
+  const result = await uploads.POST(new NextRequest(`${origin}/api/uploads`, { method: "POST", headers: { Origin: origin, Cookie: otherCookie, "X-Wallet-Address": other }, body: form }));
+  assert.equal(result.status, 201);
+  return result.json();
+}
+const scannedArt = (imageUrl: string) => ({ ...application, itemType: "WEB2_ART", creationMethod: "HUMAN", humanMadeDeclaration: true,
+  creationProcess: "I painted this artwork by hand using acrylics and my own preliminary sketches.", category: "PAINTING", imageUrl });
+
+test("an AI image is automatically declined from ART BAZZAR and never published or made public", async () => {
+  const calls = pixelModel([0.8]);
+  const uploaded = await scannedUpload("WEB2_ART");
+  const count = await db.item.count();
+  const response = await submissions.POST(request("/api/submissions", "POST", { ...scannedArt(uploaded.url), screening: { status: "REVIEW_REQUIRED", signals: [] } }, otherCookie));
+  assert.equal(response.status, 201);
+  const { submission } = await response.json();
+  assert.equal(calls(), 1, "the server reuses its own upload analysis, never the client's clean report");
+  assert.equal(submission.status, "REJECTED"); assert.equal(submission.itemId, null);
+  assert.equal(submission.reviewedBy, "system:ai-screening");
+  assert.match(submission.reviewNote, /Automatically declined.*NFT.*AI badge/);
+  assert.equal(await db.item.count(), count);
+  assert.equal((await imageRoute.GET(request(uploaded.url), { params: Promise.resolve({ id: uploaded.url.split("/").pop() }) })).status, 404);
+  assert.equal((await review.PATCH(request("/review", "PATCH", { decision: "APPROVED", artReviewConfirmed: true, reviewNote: "I reviewed the process and approve publication." }, reviewerCookie), { params: Promise.resolve({ id: submission.id }) })).status, 409);
+});
+
+test("a detected AI NFT cannot hide behind a human declaration and keeps its label in public views", async () => {
+  const calls = pixelModel([0.98]);
+  const uploaded = await scannedUpload();
+  const response = await submissions.POST(request("/api/submissions", "POST", { ...application, imageUrl: uploaded.url, creationMethod: "HUMAN" }, otherCookie));
+  assert.equal(response.status, 201);
+  const { submission } = await response.json();
+  assert.equal(calls(), 1); assert.equal(submission.status, "APPROVED");
+  assert.equal(submission.creationMethod, "AI_GENERATED");
+  const item = await db.item.findUniqueOrThrow({ where: { id: submission.itemId } });
+  assert.equal(item.creationMethod, "AI_GENERATED");
+  const cards = (await (await catalog.GET(request("/api/items?itemType=NFT&view=cards"))).json()).items;
+  assert.equal(cards.find((entry: { id: string }) => entry.id === item.id).creationMethod, "AI_GENERATED");
+  const profile = await import("../../app/api/creators/[id]/route");
+  const creator = (await (await profile.GET(request("/creator"), { params: Promise.resolve({ id: item.creatorId }) })).json()).creator;
+  assert.equal(creator.items.find((entry: { id: string }) => entry.id === item.id).creationMethod, "AI_GENERATED");
+  const toggle = await import("../../app/api/watchlist/[id]/route");
+  await toggle.PUT(request("/watchlist", "PUT", undefined, otherCookie), { params: Promise.resolve({ id: item.id }) });
+  const watchlist = await import("../../app/api/watchlist/route");
+  const saved = await (await watchlist.GET(request("/watchlist", "GET", undefined, otherCookie))).json();
+  assert.equal(saved.items.find((entry: { id: string }) => entry.id === item.id).creationMethod, "AI_GENERATED");
+  await db.item.update({ where: { id: item.id }, data: { createdAt: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 1) } });
+  const trending = await import("../../app/api/trending/route");
+  const drops = await (await trending.GET(request("/trending"))).json();
+  assert.equal(drops.items.find((entry: { id: string }) => entry.id === item.id).creationMethod, "AI_GENERATED");
+  const discovery = await import("../../app/api/discovery/route");
+  const picks = await (await discovery.GET(request("/discovery"))).json();
+  assert.ok(picks.items.every((entry: Record<string, unknown>) => "creationMethod" in entry));
+  assert.ok(!JSON.stringify(creator).includes("test-api-secret"));
+});
+
+test("a non-cover AI image flags the NFT series and completed scans are not repeated", async () => {
+  const calls = pixelModel([0.1, 0.99]);
+  const first = await scannedUpload(); const second = await scannedUpload();
+  const response = await submissions.POST(request("/api/submissions", "POST", { ...application, creationMethod: "HUMAN", maxSupply: 2, imageUrl: first.url,
+    images: [{ imageUrl: first.url, filename: "1-human.png" }, { imageUrl: second.url, filename: "2-ai.png" }] }, otherCookie));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).submission.creationMethod, "AI_GENERATED");
+  assert.equal(calls(), 2);
+});
+
+test("low detector scores still need art review; an outage cannot publish an NFT or approve unchecked art", async () => {
+  pixelModel([0.1]);
+  const clean = await scannedUpload("WEB2_ART");
+  const pending = await (await submissions.POST(request("/submissions", "POST", scannedArt(clean.url), otherCookie))).json();
+  assert.equal(pending.submission.status, "PENDING"); assert.equal(pending.submission.itemId, null);
+  const approval = { decision: "APPROVED", artReviewConfirmed: true, reviewNote: "Reviewed the original sketches and hand-painted process evidence." };
+  assert.equal((await review.PATCH(request("/review", "PATCH", approval, reviewerCookie), { params: Promise.resolve({ id: pending.submission.id }) })).status, 200);
+  globalThis.fetch = async () => { throw new Error("provider unavailable"); };
+  const unchecked = await scannedUpload();
+  const before = await db.item.count();
+  const nft = await submissions.POST(request("/submissions", "POST", { ...application, imageUrl: unchecked.url, creationMethod: "HUMAN" }, otherCookie));
+  assert.equal(nft.status, 503); assert.equal((await nft.json()).code, "AI_SCREENING_UNAVAILABLE");
+  assert.equal(await db.item.count(), before);
+  const art = await (await submissions.POST(request("/submissions", "POST", scannedArt(unchecked.url), otherCookie))).json();
+  assert.equal(art.submission.status, "PENDING");
+  const rejectedApproval = await review.PATCH(request("/review", "PATCH", approval, reviewerCookie), { params: Promise.resolve({ id: art.submission.id }) });
+  assert.equal(rejectedApproval.status, 409); assert.match((await rejectedApproval.json()).error, /screening must complete/);
+  pixelModel([0.95]);
+  const recovered = await submissions.POST(request("/submissions", "POST", { ...application, imageUrl: unchecked.url, creationMethod: "HUMAN" }, otherCookie));
+  assert.equal(recovered.status, 201); assert.equal((await recovered.json()).submission.creationMethod, "AI_GENERATED");
+});
+
+test("a historical pending art application with AI signals cannot bypass the publication rule", async () => {
+  const creator = await db.user.findUniqueOrThrow({ where: { walletAddress: other } });
+  const uploaded = await scannedUpload("WEB2_ART");
+  const legacy = await db.submission.create({ data: { ...scannedArt(uploaded.url), itemType: "WEB2_ART", creationMethod: "HUMAN", category: "PAINTING", priceUsdc: 5, creatorId: creator.id,
+    screening: { version: 1, status: "FLAGGED", signals: [{ code: "DIFFUSION_PARAMETERS", label: "Generation parameters" }], summary: "AI generation metadata", checkedAt: new Date().toISOString() } } });
+  const before = await db.item.count();
+  const result = await review.PATCH(request("/review", "PATCH", { decision: "APPROVED", artReviewConfirmed: true, reviewNote: "Attempt to approve despite detected generation metadata." }, reviewerCookie), { params: Promise.resolve({ id: legacy.id }) });
+  assert.equal(result.status, 409); assert.equal(await db.item.count(), before);
 });

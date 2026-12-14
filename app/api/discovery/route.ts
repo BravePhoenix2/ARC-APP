@@ -13,7 +13,7 @@ const loadDailyPicks = async (_day: string, ordinal: number) => {
         const count = await tx.item.count({ where });
         if (!count) continue;
         const item = await tx.item.findFirst({ where, skip: museIndex(ordinal, count), orderBy: { id: "asc" }, select: {
-          id: true, itemType: true, title: true, imageUrl: true,
+          id: true, itemType: true, title: true, imageUrl: true, creationMethod: true,
           creator: { select: { id: true, username: true, walletAddress: true } },
         } });
         if (item) picks.push(item);
@@ -22,7 +22,7 @@ const loadDailyPicks = async (_day: string, ordinal: number) => {
     });
 };
 const getDailyPicks = process.env.NODE_ENV === "production"
-  ? unstable_cache(loadDailyPicks, ["daily-muse-picks-v2"], { revalidate: 60 })
+  ? unstable_cache(loadDailyPicks, ["daily-muse-picks-v3"], { revalidate: 60 })
   : loadDailyPicks;
 async function handleGET() {
   const { day, ordinal, nextAt } = museDay();

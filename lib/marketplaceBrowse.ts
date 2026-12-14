@@ -1,7 +1,7 @@
 export type BrowseItem = {
   id: string; itemType: "NFT" | "WEB2_ART"; title: string; description: string | null; imageUrl: string | null;
   mintPriceUsdc: number | null; priceUsdc: number | null; status?: string | null; category?: string | null;
-  sold: boolean; createdAt?: string; mintStartTime?: string | null; rarities?: unknown;
+  sold: boolean; createdAt?: string; mintStartTime?: string | null; rarities?: unknown; creationMethod?: string | null;
   creator: { id?: string; username: string | null; walletAddress: string | null };
 };
 export type BrowseFilters = { search?: string; min?: string; max?: string; statuses?: string[]; facets?: string[]; sort?: string };

@@ -14,10 +14,10 @@ const loadDrops = (cutoff: number) => prisma.item.findMany({
   where: { itemType: "NFT", createdAt: { lte: new Date(cutoff) }, AND: [publicItemWhere] },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   take: 4,
-  select: { id: true, itemType: true, title: true, imageUrl: true, status: true, contractAddress: true, mintStartTime: true },
+  select: { id: true, itemType: true, title: true, imageUrl: true, status: true, contractAddress: true, mintStartTime: true, creationMethod: true },
 });
 const hourlyDrops = process.env.NODE_ENV === "production"
-  ? unstable_cache(loadDrops, ["hourly-trending-drops-v2"], { revalidate: 3600 })
+  ? unstable_cache(loadDrops, ["hourly-trending-drops-v3"], { revalidate: 3600 })
   : loadDrops;
 
 async function handleGET() {
@@ -27,7 +27,7 @@ async function handleGET() {
   try {
     const items = (await hourlyDrops(cutoff)).map((item) => {
       const available = catalogAvailability(item);
-      return { id: available.id, title: available.title, imageUrl: available.imageUrl, status: available.status };
+      return { id: available.id, title: available.title, imageUrl: available.imageUrl, status: available.status, creationMethod: available.creationMethod };
     });
     return NextResponse.json({ items, nextAt: new Date(nextAt).toISOString() }, {
       headers: { "Cache-Control": `public, max-age=0, s-maxage=${Math.max(1, Math.floor((nextAt - Date.now()) / 1000))}` },

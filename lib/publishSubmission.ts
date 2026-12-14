@@ -1,14 +1,17 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { awardTesterMilestone } from "@/lib/testerLeaderboard";
+import { hasAiImageSignals } from "@/lib/aiArtworkPolicy";
 
 type PublishableSubmission = Prisma.SubmissionGetPayload<{ include: { collectionImages: true } }>;
 
 /** Called inside the same transaction that accepts a creator's submission. */
 export async function publishSubmission(tx: Prisma.TransactionClient, application: PublishableSubmission) {
+  const detectedAi = hasAiImageSignals(application.screening);
+  if (application.itemType === "WEB2_ART" && detectedAi) throw new Error("ART_AI_DETECTED");
   const creator = await tx.user.update({ where: { id: application.creatorId }, data: { isCreator: true } });
   if (!creator.username) await tx.user.update({ where: { id: creator.id }, data: { username: application.creatorName } });
   const item = await tx.item.create({ data: {
-    creatorId: application.creatorId, creationMethod: application.creationMethod, itemType: application.itemType, title: application.title,
+    creatorId: application.creatorId, creationMethod: application.itemType === "NFT" && detectedAi ? "AI_GENERATED" : application.creationMethod, itemType: application.itemType, title: application.title,
     description: application.description, imageUrl: application.imageUrl,
     ...(application.itemType === "NFT" ? {
       nftKind: application.nftKind ?? "COLLECTIBLE", symbol: application.symbol,

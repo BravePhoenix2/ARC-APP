@@ -1,5 +1,6 @@
 "use client";
 
+import AiArtworkBadge from "@/components/AiArtworkBadge";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
@@ -24,7 +25,7 @@ import { arcChain } from "@/lib/arcConfig";
 import { artMarketAbi, artMarketForItem, displayUsdc, protocol, usdcAmount } from "@/lib/protocol";
 import { emptyArtDelivery, validateArtDelivery, type ArtDelivery } from "@/lib/artDelivery";
 
-type Art = { id: string; itemType: string; title: string; description: string | null; imageUrl: string | null; priceUsdc: number | null; sold: boolean; artListingId: string | null; artListingSeller: string | null; artMarketAddress?: string | null; creator: { id?: string; username: string | null } };
+type Art = { id: string; itemType: string; title: string; description: string | null; imageUrl: string | null; creationMethod?: string | null; priceUsdc: number | null; sold: boolean; artListingId: string | null; artListingSeller: string | null; artMarketAddress?: string | null; creator: { id?: string; username: string | null } };
 type Order = { id: string; txHash: string; delivery: ArtDelivery };
 const button = "gallery-button inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40";
 const fields: Array<[keyof ArtDelivery, string, string, boolean, number]> = [
@@ -143,7 +144,7 @@ export default function ArtCheckout({ id }: { id: string }) {
     <Link href="/marketplace?mode=art" className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--muted-text)]"><ArrowLeft size={14} />ART BAZZAR</Link>
     {artQuery.isLoading ? <p role="status" className="mt-8">Loading artwork…</p> : artQuery.isError || art?.itemType !== "WEB2_ART" ? <div className="gallery-card mt-8 p-8"><h1 className="text-2xl">Artwork unavailable</h1><p className="mt-3 text-sm">{artQuery.error?.message || "Only approved original artwork is shown here."}</p><button type="button" onClick={() => void artQuery.refetch()} className={`${button} mt-4`}>Retry loading artwork</button></div> :
       <div className="mt-7 grid gap-8 lg:grid-cols-2">
-        <div className="gallery-card relative aspect-square self-start overflow-hidden">{art.imageUrl && <Image src={art.imageUrl} alt={art.title} fill unoptimized sizes="(min-width:1024px) 50vw,100vw" className="object-cover" />}</div>
+        <div className="gallery-card relative aspect-square self-start overflow-hidden"><AiArtworkBadge creationMethod={art.creationMethod} />{art.imageUrl && <Image src={art.imageUrl} alt={art.title} fill unoptimized sizes="(min-width:1024px) 50vw,100vw" className="object-cover" />}</div>
         <div><p className="text-xs font-semibold text-[#b55fbe]">Reviewed ART BAZZAR</p><h1 className="mt-5 text-4xl sm:text-5xl">{art.title}</h1><p className="mt-3 text-xs text-[var(--muted-text)]">By <CreatorLink creator={art.creator} /></p><div className="mt-4 flex flex-wrap gap-3"><WatchlistButton itemId={id} /><ShareItemButton title={art.title} /></div><p className="mt-6 whitespace-pre-wrap text-sm leading-7 text-[var(--muted-text)]">{art.description}</p><p className="mt-6 text-3xl">{listing ? displayUsdc(listing[2]) : art.priceUsdc} <span className="text-sm">USDC</span></p>
           <section className="mt-6 rounded-2xl border border-[var(--border-soft)] bg-[var(--glass-bg)] p-5" aria-label="Art checkout">
             <h2 className="text-sm font-semibold">Purchase & delivery</h2><p className="mt-3 text-xs leading-6 text-[var(--muted-text)]">This public Testnet uses simulated purchases and delivery. Use fictional names, phone numbers, and addresses. No real goods or physical delivery are included in this test phase. Test USDC has no monetary value. Test delivery details are shared privately with the creator after payment confirmation.</p>

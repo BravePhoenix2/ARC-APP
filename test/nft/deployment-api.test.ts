@@ -930,7 +930,7 @@ test("daily discovery returns published work only and never exposes identity or 
   const body = await first.json(); assert.deepEqual(await second.json(), body);
   assert.match(body.day, /^\d{4}-\d{2}-\d{2}$/); assert.ok(body.items.length);
   for (const item of body.items) {
-    assert.deepEqual(Object.keys(item).sort(), ["creator", "id", "imageUrl", "itemType", "title"]);
+    assert.deepEqual(Object.keys(item).sort(), ["creationMethod", "creator", "id", "imageUrl", "itemType", "title"]);
     assert.deepEqual(Object.keys(item.creator).sort(), ["id", "username", "walletAddress"]);
     assert.ok(await db.item.findUnique({ where: { id: item.id } }));
   }
