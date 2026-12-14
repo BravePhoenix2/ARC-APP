@@ -125,7 +125,7 @@ export default function Home() {
         <div className="hero-stage relative flex min-h-[480px] items-stretch justify-center overflow-hidden">
           <div className="hero-frame">
           <Image
-            src="/fff.png"
+            src="/brand/hero-artwork.png"
             alt="Illustration of a hand pinching a pencil, framed by a staircase, a cylinder, and concentric circles"
             fill
             sizes="(min-width: 1024px) 50vw, 100vw"

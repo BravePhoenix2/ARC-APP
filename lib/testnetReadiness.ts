@@ -5,7 +5,7 @@ export function testnetConfigurationIssues(env: Readonly<Record<string, string |
   const issues: string[] = [];
   let origin: URL | undefined;
   try { origin = new URL(env.NEXT_PUBLIC_APP_URL || ""); } catch { /* Report below. */ }
-  if (!origin || origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash || /(?:^localhost$|^127\.|\.trycloudflare\.com$)/.test(origin.hostname)) issues.push("Set NEXT_PUBLIC_APP_URL to the permanent HTTPS app origin (planned: https://articmarket.xyz).");
+  if (!origin || origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash || /(?:^localhost$|^127\.|\.trycloudflare\.com$)/.test(origin.hostname)) issues.push("Set NEXT_PUBLIC_APP_URL to the permanent HTTPS app origin (https://articmarketplace.xyz).");
   if (env.ARTIQ_APP_ORIGIN && env.ARTIQ_APP_ORIGIN.replace(/\/$/, "") !== origin?.origin) issues.push("ARTIQ_APP_ORIGIN must match the public app origin.");
   if (env.NEXT_PUBLIC_ARC_CHAIN_ID !== "5042002") issues.push("The public Testnet release must use Arc Testnet chain 5042002.");
   if (!/^postgres(?:ql)?:\/\//.test(env.DATABASE_URL || "")) issues.push("Configure a managed PostgreSQL DATABASE_URL for the public release.");

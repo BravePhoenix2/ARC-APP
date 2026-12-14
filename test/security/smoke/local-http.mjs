@@ -1,5 +1,5 @@
 // Regression checks; POSTs use invalid data and cannot create accounts or challenges.
-// Run only against a disposable local app: node security/poc/local-http.mjs http://127.0.0.1:4320
+// Run only against a disposable local app: node test/security/smoke/local-http.mjs http://127.0.0.1:4320
 import assert from "node:assert/strict";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:4320");

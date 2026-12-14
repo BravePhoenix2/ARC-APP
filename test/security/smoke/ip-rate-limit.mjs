@@ -1,4 +1,4 @@
-// Run from the repository root: node --import tsx security/poc/ip-rate-limit.mjs
+// Run from the repository root: node --import tsx test/security/smoke/ip-rate-limit.mjs
 // Regression check: unidentified Node/ingress requests must remain rate limited.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

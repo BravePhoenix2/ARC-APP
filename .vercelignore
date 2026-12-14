@@ -2,6 +2,8 @@
 .aws
 .codex
 .agents
+.claude
+.windsurf
 .git
 .vercel
 .DS_Store

@@ -2,12 +2,9 @@
 
 This runbook prepares the public **Arc Testnet pilot**, chain **5042002**. Test USDC has no monetary value. Mainnet and real-money payments require a separate release. Completing this document is not evidence that a deployment is already live.
 
-Local preparation verified on **November 10, 2026**: schema consistency, lint and
-TypeScript checks passed; **447 application tests** and **60 local contract tests**
-passed. The Vercel production build passed with a PostgreSQL-generated client and
-synthetic service settings. This did not connect to a managed database, apply
-migrations, or exercise hosted sign-in/payments. Complete the acceptance checklist
-below with the actual deployment configuration.
+Run the release checks with the final environment and retain their results.
+Local tests and builds do not verify hosted sign-in, persistence or payments.
+Complete the acceptance checklist below on the actual deployment.
 
 ## 1. Prepare the Vercel project and permanent domain
 
@@ -24,7 +21,7 @@ Import this Git repository in Vercel and use these settings:
 
 `vercel.json` supplies the install/build settings and daily maintenance schedule. Vercel supports selecting Node 24 for builds and functions. [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
 
-Choose the permanent HTTPS domain before creating new collections; examples below use `https://articmarket.xyz`. Add it to the Vercel project and complete its DNS configuration. Set both `NEXT_PUBLIC_APP_URL` and `ARTIQ_APP_ORIGIN` to that exact origin. Add the same origin to the Privy app's allowed origins and enable the intended email/Ethereum wallet login methods. Use the matching public Privy app/client IDs. [Privy origin allowlisting](https://blog.privy.io/blog/setting-a-secure-foundation)
+The permanent HTTPS domain is `https://articmarketplace.xyz`. Add it to the Vercel project and complete its DNS configuration before creating new collections. Set both `NEXT_PUBLIC_APP_URL` and `ARTIQ_APP_ORIGIN` to that exact origin. Add the same origin to the Privy app's allowed origins and enable the intended email/Ethereum wallet login methods. Use the matching public Privy app/client IDs. [Privy origin allowlisting](https://blog.privy.io/blog/setting-a-secure-foundation)
 
 Configure Vercel's **Production** environment before the production build. Public `NEXT_PUBLIC_*` variables are embedded during compilation, so changing the domain, Privy IDs or contract addresses requires rebuilding. Existing deployments do not inherit later environment changes. [Next.js environment variables](https://nextjs.org/docs/pages/guides/environment-variables), [Vercel environments](https://vercel.com/docs/environment-variables)
 
@@ -49,14 +46,14 @@ Use [`.env.testnet.example`](../.env.testnet.example) as the checklist. Enter ac
 | `NEXT_PUBLIC_ARC_*`, protocol addresses | Verified Arc Testnet values; retain any previous auction-house addresses |
 | `ARTIQ_AI_PIXEL_SCREENING` | `true` only with both `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`; otherwise `false` |
 
-Shared Redis quotas are required for this Vercel deployment because functions scale independently; process-local limits cannot enforce one shared budget. Verify the actual trusted client-IP behavior after deployment. See [request protection](request-protection.md).
+Shared Redis quotas are required for this Vercel deployment because functions scale independently; process-local limits cannot enforce one shared budget. Verify the actual trusted client-IP behavior after deployment. See [request protection](OPERATIONS.md#request-protection-and-security-metrics).
 
 Choose one persistent upload mode explicitly:
 
 - **Private Supabase Storage:** set `ARTIQ_UPLOAD_STORAGE=supabase`, `SUPABASE_URL`, server-only `SUPABASE_SERVICE_ROLE_KEY`, and `ARTIQ_SUPABASE_STORAGE_BUCKET`. Create a private bucket accepting PNG/JPEG/WebP, with a 4 MiB upload limit. The app continues to authorize image reads through `/api/uploads/:id`. [Supabase bucket access](https://supabase.com/docs/guides/storage/buckets/fundamentals)
 - **Database storage:** set `ARTIQ_UPLOAD_STORAGE=database`; sanitized image bytes remain in managed PostgreSQL. This avoids a separate bucket but increases database size and backup/egress costs. Never use a Vercel filesystem SQLite file for persistent data.
 
-Changing storage mode does not move existing images. Keep bucket credentials while any retained record references that bucket. Back up PostgreSQL and storage objects separately. See [upload storage](upload-storage.md).
+Changing storage mode does not move existing images. Keep bucket credentials while any retained record references that bucket. Back up PostgreSQL and storage objects separately. See [upload storage](OPERATIONS.md#artwork-storage-and-retention).
 
 New uploads are capped at **4 MiB (4,194,304 bytes)** to leave multipart overhead below Vercel's **4.5 MB request/response limit**. Before importing old data, review images larger than **4,500,000 bytes**, including processed output sizes. Prepare smaller copies or explicitly replace pilot/demo items; do not delete existing records blindly. Object storage does not bypass the response limit while reads still pass through the app. [Vercel Function limits](https://vercel.com/docs/functions/limitations#request-body-size)
 
@@ -121,7 +118,7 @@ The committed Vercel cron calls `GET /api/cron/maintenance` daily at nominal **0
 
 Vercel supplies `Authorization: Bearer <CRON_SECRET>` for its cron requests. External jobs must supply that same header. Keep the secret in the scheduler's private configuration, never a query string. Redeploy after secret changes and verify a scheduled invocation succeeds; unsigned calls must fail. [Securing cron jobs](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs)
 
-Catalog reconciliation needs an **external scheduler every minute** calling `GET https://articmarket.xyz/api/cron/catalog` with the bearer header. Each request processes bounded work. Inspect `checked`, `failed`, `incomplete` and `nextCursor`; after a successful incomplete response, resume with `?cursor=<URL-encoded nextCursor>` until finished. On failure, retry the same requested cursor before advancing. Persist progress across runs, avoid overlapping chains, and alert on repeated failures. If incomplete with no cursor, retry from the beginning and investigate repeated lack of progress.
+Catalog reconciliation needs an **external scheduler every minute** calling `GET https://articmarketplace.xyz/api/cron/catalog` with the bearer header. Each request processes bounded work. Inspect `checked`, `failed`, `incomplete` and `nextCursor`; after a successful incomplete response, resume with `?cursor=<URL-encoded nextCursor>` until finished. On failure, retry the same requested cursor before advancing. Persist progress across runs, avoid overlapping chains, and alert on repeated failures. If incomplete with no cursor, retry from the beginning and investigate repeated lack of progress.
 
 Alternatively, on a Vercel plan supporting per-minute jobs, explicitly add `{"path":"/api/cron/catalog","schedule":"* * * * *"}` to `vercel.json` and deploy. Large catalogs still need cursor-aware follow-up. **Hobby cron permits only once-daily schedules**, with approximate hourly precision; a per-minute cron would fail deployment on Hobby. The repository therefore includes only daily maintenance. [Cron usage and pricing](https://vercel.com/docs/cron-jobs/usage-and-pricing)
 
@@ -130,7 +127,7 @@ Neither scheduled endpoint deletes uploaded artwork. Upload removal remains a se
 ## 6. Release acceptance checklist
 
 - [ ] Run `npm run release:verify`; build again with the final Vercel environment and retain the build/revision evidence.
-- [ ] Resolve or document the exposure and mitigation of the current production audit: **13 high and 3 moderate package entries, zero critical** as of November 10, 2026. These inherited findings are not 16 proven exploits; their remaining runtime exposure is unresolved. Do not apply unreviewed automatic major-version downgrades.
+- [ ] Run `npm audit --omit=dev` and resolve or document exposure and mitigation for its current findings. Counts from previous reports are not current release evidence. Do not apply unreviewed automatic major-version downgrades.
 - [ ] Verify the permanent HTTPS domain, email/external-wallet login, linked-wallet selection, refresh, logout and reviewer restrictions on the hosted deployment.
 - [ ] Confirm migrated payment/schema records, private upload authorization, successful image reads, trusted ingress and shared quotas across function instances.
 - [ ] Complete a hosted flow: save NFT setup → pay **5 test USDC** → verify payment → create collection → mint from a second wallet → refresh and confirm ownership, catalog state and creator balances.
