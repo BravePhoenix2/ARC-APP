@@ -7,6 +7,7 @@ import { getCreatorSession } from "@/lib/creatorSession";
 import { limitedJson } from "@/lib/requestBody";
 import { artMarketAbi, artMarketForItem, protocol, usdcAmount } from "@/lib/protocol";
 import { deploymentClient } from "@/lib/deploymentVerification";
+import { hasAiCreationMethod } from "@/lib/aiArtworkPolicy";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -22,6 +23,7 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
   if (!item) return NextResponse.json({ error: "Item not found." }, { status: 404, headers });
   if (item.creatorId !== session.userId) return NextResponse.json({ error: "Only this artwork's creator can link its listing." }, { status: 403, headers });
   if (item.itemType !== "WEB2_ART") return NextResponse.json({ error: "This endpoint is for ART BAZZAR listings." }, { status: 400, headers });
+  if (hasAiCreationMethod(item.creationMethod)) return NextResponse.json({ error: "AI-screened artwork is no longer eligible for ART BAZZAR checkout." }, { status: 409, headers });
   const market = artMarketForItem(item);
   if (!protocol.isTestnet || !market) return NextResponse.json({ error: "Art checkout is not configured for Arc Testnet yet." }, { status: 503, headers });
   let body;

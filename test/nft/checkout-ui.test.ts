@@ -103,7 +103,7 @@ beforeEach(() => {
   Object.assign(tx, { isConnected: false, error: "", client: null });
   feeTerms = { legacy: false, bps: BigInt(250), recipient: market }; feeError = false; isOwner = false; factoryMintSurcharge = BigInt(200); item.artMarketAddress = undefined; item.contractAddress = wallet; item.artListingId = "42";
   Object.assign(state, { price: BigInt(25), mintSurchargeBps: BigInt(200), managed: false, closed: false, reserved: BigInt(0), guaranteedMinted: BigInt(0), start: BigInt(0), timestamp: BigInt(1), count: BigInt(0), supply: BigInt(10), owner: market });
-  item.itemType = "NFT"; item.nftKind = "COLLECTIBLE"; mintAccess = { plan: null, entry: { tier: "PENDING" }, proof: [] }; Object.assign(state, { phase: 3, phaseCount: BigInt(0), phasePrice: BigInt(25), phaseLimit: BigInt(2) });
+  item.itemType = "NFT"; item.creationMethod = "HUMAN"; tx.address = wallet; item.nftKind = "COLLECTIBLE"; mintAccess = { plan: null, entry: { tier: "PENDING" }, proof: [] }; Object.assign(state, { phase: 3, phaseCount: BigInt(0), phasePrice: BigInt(25), phaseLimit: BigInt(2) });
   globalThis.fetch = async (_url, options) => { saved = JSON.parse(options?.body as string); return saveFailure ? Response.json({ error: "Retry saving; do not pay again." }, { status: 503 }) : Response.json({ order: { id: "order" } }); };
 });
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; globalThis.fetch = originalFetch; if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage); else Reflect.deleteProperty(globalThis, "localStorage"); });
@@ -535,4 +535,20 @@ test("a manually entered receipt rejected by server verification does not block 
   await act(async () => { await renderer!.root.findAllByType("button").find((node) => node.props.children === "Verify and save deployment")!.props.onClick(); });
   assert.match(tx.error, /does not match/); assert.equal(storage.size, 0); assert.equal(payments, 0);
   assert.equal(renderer!.root.findAllByType("button").find((node) => node.props.children === "Create collection")!.props.disabled, false);
+});
+
+test("AI art removed after a rescan cannot activate checkout or accept a new purchase", async () => {
+  item.itemType = "WEB2_ART"; item.creationMethod = "AI_GENERATED"; item.artListingId = null;
+  Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true; isOwner = true;
+  await act(async () => { renderer = create(React.createElement(ArtCheckout, { id: item.id })); });
+  assert.match(JSON.stringify(renderer!.toJSON()), /no longer offered in ART BAZZAR/);
+  assert.ok(!renderer!.root.findAllByType("button").some(node => node.props.children === "Activate artwork checkout"));
+  assert.equal(renderer!.root.findAllByType("form").length, 0);
+  isOwner = false; item.artListingId = "42";
+  await act(async () => renderer!.update(React.createElement(ArtCheckout, { id: item.id })));
+  assert.equal(renderer!.root.findAllByType("form").length, 0);
+  assert.equal(payments, 0);
+  isOwner = true; tx.address = market;
+  await act(async () => renderer!.update(React.createElement(ArtCheckout, { id: item.id })));
+  assert.ok(renderer!.root.findAllByType("button").some(node => node.props.children === "Cancel checkout listing"));
 });

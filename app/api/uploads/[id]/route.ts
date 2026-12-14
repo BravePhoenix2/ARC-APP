@@ -18,7 +18,12 @@ async function handleGET(request: NextRequest, { params: routeParams }: { params
   const published = publishedItem || publishedAuction;
   if (!published) {
     const session = await getCreatorSession(request, false);
-    if (!session || (!session.isAdmin && session.userId !== image.ownerUserId && !(session.walletAddress && session.walletAddress === image.ownerWallet))) return new Response("Not found", { status: 404 });
+    if (!session) return new Response("Not found", { status: 404 });
+    const owned = session.isAdmin || session.userId === image.ownerUserId || !!(session.walletAddress && session.walletAddress === image.ownerWallet);
+    const retainedOrder = !owned && await prisma.artOrder.findFirst({ where: { buyerId: session.userId, item: { is: {
+      itemType: "WEB2_ART", creationMethod: { in: ["AI_GENERATED", "AI_ASSISTED"] }, imageUrl: `/api/uploads/${params.id}`,
+    } } }, select: { id: true } });
+    if (!owned && !retainedOrder) return new Response("Not found", { status: 404 });
   }
   let bytes;
   try { bytes = await publicImageBytes(await loadUploadBytes(image), image.mimeType, image.screening); }

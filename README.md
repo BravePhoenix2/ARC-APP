@@ -388,7 +388,9 @@ origin and update Privy's allowlist. A stale configured origin causes
 `POST /api/auth/privy/session` to return 403 and shows **Retry verification**
 after Privy login.
 
-The landing page renders before the wallet SDK downloads and initializes.
+The landing page renders without downloading or initializing the wallet SDK.
+Wallet/sign-in code loads on entry to an app page or an explicit sign-in action
+such as saving a work. Launch App remains usable before JavaScript hydration.
 Authenticated watchlist controls load separately, so public discovery does not
 pull wallet and private-account code into its initial JavaScript.
 Raleway is served with the app through `next/font`, so page rendering does not
@@ -434,10 +436,11 @@ New databases use the usual `npm run db:setup`. This project uses schema pushes;
 the one-time upgrade adds only a nullable user ID, a session table, and indexes.
 It avoids rebuilding or deleting existing user records.
 
-The landing page's **Launch App** button opens Privy for email OTP and Ethereum
-wallet sign-in, then opens the NFT gallery after server verification. Returning
-signed-in users enter directly. App pages also require sign-in when opened from
-a direct link; the landing page remains public.
+The landing page's **Launch App** link opens the protected NFT entry, where Privy
+provides email OTP and Ethereum wallet sign-in. The gallery stays unmounted until
+the server verifies the account. Returning signed-in users enter directly. App
+pages also require sign-in when opened from a direct link; the landing page
+remains public and does not initialize wallet services in the background.
 Email users without a wallet get an embedded Ethereum wallet. Arc Testnet is the
 default and supported chain, with native USDC for gas. Until a real App ID is
 configured, the landing page renders normally and app entry shows a setup notice.
@@ -592,6 +595,13 @@ the policy, the collection is classified as AI-generated. Unflagged images are n
 certified human-made. Existing declared AI collections get the badge immediately;
 this change does not bulk rescan or remove existing published work. Linked image
 hosts can change their bytes after a scan; use uploads for a retained image.
+
+Retained ART BAZZAR items classified as AI-generated or AI-assisted are excluded
+from public catalog, creator, watchlist and discovery results. Their creator,
+recorded buyer and reviewers retain private access to the item and its image.
+New checkout activation and purchases are disabled; existing delivery records,
+seller cancellation and proceeds remain available. Retagging never deletes the
+item, its order, or its on-chain history.
 
 When pixel screening is enabled, unavailable/missing credentials or a provider
 failure blocks new NFT publication until a retry succeeds. Art can save privately

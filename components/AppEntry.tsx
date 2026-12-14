@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import ArticLogo from "@/components/ArticLogo";
@@ -26,27 +26,11 @@ function SignInStatus() {
 }
 
 export function LaunchAppButton() {
-  const session = usePrivySession();
-  const router = useRouter();
-  const [requested, setRequested] = useState(false);
-
-  useEffect(() => {
-    if (!requested || !session.authenticated) return;
-    setRequested(false);
-    router.push("/nfts");
-  }, [requested, router, session.authenticated]);
-
-  function launch() {
-    setRequested(true);
-    if (!session.authenticated && !session.pendingAccounts.length) session.login();
-  }
-
-  return <div className="max-w-full">
-    <button type="button" onClick={launch} disabled={!session.ready || (!session.authenticated && session.isSyncing) || session.authenticationState === "signing-out"} className={actionClass}>
-      Launch App <span aria-hidden="true">↗</span>
-    </button>
-    {requested && !session.authenticated && <SignInStatus />}
-  </div>;
+  // A real link works before hydration. The destination gate initializes login
+  // and still keeps its content unmounted until server verification succeeds.
+  return <Link href="/nfts" prefetch={false} className={actionClass}>
+    Launch App <span aria-hidden="true">↗</span>
+  </Link>;
 }
 
 /** Keep app pages unmounted until Privy sign-in is verified by the server. */

@@ -1,8 +1,11 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-/** Imported addresses supplied in old applications never established provenance. */
+/** Exclude unverified NFT imports and AI-classified original art from discovery. */
 export const publicItemWhere = {
-  NOT: { itemType: "NFT", submission: { is: { contractAddress: { not: null } } } },
+  NOT: [
+    { itemType: "NFT", submission: { is: { contractAddress: { not: null } } } },
+    { itemType: "WEB2_ART", creationMethod: { in: ["AI_GENERATED", "AI_ASSISTED"] } },
+  ],
 } satisfies Prisma.ItemWhereInput;
 
 /** Shared public projection: no emails, private submissions, or delivery records. */

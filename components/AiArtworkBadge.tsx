@@ -1,3 +1,4 @@
+import React from "react";
 import { hasAiCreationMethod } from "@/lib/aiArtworkPolicy";
 
 /** Place inside the artwork's positioned image container. */

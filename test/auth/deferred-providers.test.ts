@@ -18,6 +18,7 @@ let renderer: ReactTestRenderer | undefined;
 let observed: PrivySession;
 let runtimeSession: PrivySession;
 let clients: QueryClient[];
+let loginRequests: unknown[];
 const dependencies: Record<string, unknown> = {
   // The transpiled component must share the ESM context used by the probes.
   "@tanstack/react-query": reactQuery,
@@ -25,7 +26,7 @@ const dependencies: Record<string, unknown> = {
   "next/link": { default: ({ children, ...props }: React.PropsWithChildren) => React.createElement("a", props, children), __esModule: true },
   "@/components/ArticLogo": { default: () => null, __esModule: true },
   "@/hooks/usePrivySession": { PrivySessionContext, unconfiguredSession, usePrivySession },
-  "@/lib/privyClient": { privyAppId: "test-app" },
+  "@/lib/privyClient": { privyAppId: "test-app", PRIVY_SETUP_MESSAGE: "Sign-in is being set up. Please try again soon." },
 };
 function compile<T>(path: string): T {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -61,8 +62,9 @@ async function render() {
   });
 }
 beforeEach(() => {
-  pathname = "/"; loads = 0; failLoad = false; clients = [];
-  runtimeSession = { ...unconfiguredSession, configured: true };
+  pathname = "/"; loads = 0; failLoad = false; clients = []; loginRequests = [];
+  (dependencies["@/lib/privyClient"] as { privyAppId: string }).privyAppId = "test-app";
+  runtimeSession = { ...unconfiguredSession, configured: true, login: (options) => { loginRequests.push(options); } };
 });
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; });
 
@@ -70,13 +72,24 @@ test("server renders the landing page without importing the wallet SDK", () => {
   const html = renderToStaticMarkup(React.createElement(Providers, null, React.createElement(Probe)));
   assert.match(html, /Page content/);
   assert.equal(loads, 0);
-  assert.equal(observed.ready, false);
+  assert.equal(observed.ready, true);
   assert.equal(observed.authenticated, false);
 });
 
-test("wallet initialization keeps the public query cache and reports readiness", async () => {
+test("opening the landing page never imports the wallet SDK", async () => {
   await render();
+  assert.equal(loads, 0);
+  assert.equal(observed.ready, true);
+  assert.equal(observed.isLoading, false);
+  assert.match(JSON.stringify(renderer!.toJSON()), /Page content/);
+});
+
+test("an explicit login loads the SDK once, resumes the request and keeps the public query cache", async () => {
+  await render();
+  const login = observed.login;
+  await act(async () => { login({ loginMethods: ["email"] }); login({ loginMethods: ["email"] }); });
   assert.equal(loads, 1);
+  assert.deepEqual(loginRequests, [{ loginMethods: ["email"] }]);
   assert.equal(observed.ready, true);
   assert.equal(observed.authenticated, false);
   assert.ok(clients.length >= 2);
@@ -86,6 +99,7 @@ test("wallet initialization keeps the public query cache and reports readiness",
 test("a failed wallet chunk can be retried without reloading the page", async () => {
   failLoad = true;
   await render();
+  await act(async () => observed.login());
   assert.equal(observed.authenticated, false);
   assert.match(observed.error!, /Sign-in could not load/);
   assert.equal(observed.ready, true, "the sign-in button remains available for retry");
@@ -94,6 +108,15 @@ test("a failed wallet chunk can be retried without reloading the page", async ()
   assert.equal(loads, 2);
   assert.equal(observed.ready, true);
   assert.equal(observed.error, null);
+});
+
+test("an unconfigured app shows its setup notice without downloading the wallet SDK", async () => {
+  (dependencies["@/lib/privyClient"] as { privyAppId: string }).privyAppId = "";
+  pathname = "/nfts";
+  await render();
+  assert.equal(loads, 0);
+  assert.match(JSON.stringify(renderer!.toJSON()), /Sign-in is being set up/);
+  assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /Page content/);
 });
 
 test("deferred wallet loading never grants access to a direct app link", async () => {

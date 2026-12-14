@@ -103,7 +103,7 @@ export default function Home() {
 
             <div className="mt-7 flex flex-wrap items-start gap-x-5 gap-y-3 lg:mt-8">
               <LaunchAppButton />
-              <Link href="/apply" className="inline-flex py-3 text-sm font-semibold text-[var(--muted-text)] underline decoration-[#b55fbe]/50 underline-offset-4">Are you a creator? Apply ↗</Link>
+              <Link href="/apply" prefetch={false} className="inline-flex py-3 text-sm font-semibold text-[var(--muted-text)] underline decoration-[#b55fbe]/50 underline-offset-4">Are you a creator? Apply ↗</Link>
             </div>
             <div className="mt-7 flex flex-wrap gap-5 text-[10px] font-semibold uppercase tracking-[.15em] text-[var(--faint-text)]">
               <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#20b88a]" /> Built on Arc</span>
@@ -243,7 +243,7 @@ export default function Home() {
               <h2 className={sectionHeading}>Trending drops</h2>
               <p className="mt-3 text-sm text-[var(--muted-text)]">The newest published NFT collections, updated every hour.</p>
             </div>
-            <Link href="/nfts" className="text-sm font-semibold text-[#EF476F] hover:text-[#d73c63] sm:text-base">
+            <Link href="/nfts" prefetch={false} className="text-sm font-semibold text-[#EF476F] hover:text-[#d73c63] sm:text-base">
               View all ↗
             </Link>
           </div>

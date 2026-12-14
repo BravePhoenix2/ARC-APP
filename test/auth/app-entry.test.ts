@@ -67,30 +67,37 @@ function gate(children: React.ReactNode = React.createElement("p", null, "App co
   return React.createElement(entry.AppAccessGate, null, children);
 }
 
-test("landing page has one Launch App entry and waits for verified sign-in before navigating", async () => {
+test("landing launch works before wallet initialization and its destination stays gated", async () => {
+  session.ready = false;
   await render(React.createElement(Home));
-  assert.equal(renderer!.root.findAllByType("button").length, 1);
+  const links = renderer!.root.findAllByType("a").filter(node => node.children.includes("Launch App "));
+  assert.equal(links.length, 1);
+  assert.equal(links[0].props.href, "/nfts");
+  assert.equal(links[0].props.prefetch, false);
+  assert.equal(links[0].props.disabled, undefined);
   assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /Sign in/);
   assert.equal(loginCalls, 0, "viewing the landing page does not open Privy");
-  await act(async () => button("Launch App ").props.onClick());
+  pathname = "/nfts";
+  await render(gate());
+  assert.equal(loginCalls, 0);
+  assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /App content/);
+  session.ready = true;
+  await render(gate());
   assert.equal(loginCalls, 1);
-  assert.deepEqual(destinations, []);
-  await render(React.createElement(Home));
-  assert.deepEqual(destinations, [], "closing Privy without signing in keeps the user on the landing page");
   Object.assign(session, { sdkAuthenticated: true, authenticationState: "verifying", isSyncing: true });
-  await render(React.createElement(Home));
-  assert.deepEqual(destinations, [], "SDK sign-in alone does not grant app entry");
+  await render(gate());
+  assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /App content/, "SDK sign-in alone never grants entry");
   Object.assign(session, { authenticated: true, authenticationState: "authenticated", isSyncing: false });
-  await render(React.createElement(Home));
-  assert.deepEqual(destinations, ["/nfts"]);
+  await render(gate());
+  assert.match(JSON.stringify(renderer!.toJSON()), /App content/);
 });
 
 test("verified returning users launch directly without opening Privy", async () => {
   Object.assign(session, { authenticated: true, sdkAuthenticated: true, authenticationState: "authenticated", isSyncing: true });
   await render(React.createElement(entry.LaunchAppButton));
-  assert.equal(button("Launch App ").props.disabled, false, "background session refresh does not block a verified user");
-  await act(async () => button("Launch App ").props.onClick());
-  assert.deepEqual(destinations, ["/nfts"]);
+  const link = renderer!.root.findByType("a");
+  assert.equal(link.props.href, "/nfts");
+  assert.equal(link.props.disabled, undefined, "background session refresh does not block navigation");
   assert.equal(loginCalls, 0);
 });
 
@@ -135,19 +142,19 @@ test("direct app links wait for Privy and never mount content before verificatio
   assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /App content/);
 });
 
-test("account selection completes launch without bypassing verification", async () => {
+test("account selection on the launch destination cannot bypass verification", async () => {
+  pathname = "/nfts";
   Object.assign(session, { sdkAuthenticated: true, authenticationState: "verification-error", pendingAccounts: [{ id: "existing", label: "Existing account" }] });
   let selected: string | undefined;
   session.selectAccount = async (id) => { selected = id; return true; };
-  await render(React.createElement(entry.LaunchAppButton));
-  await act(async () => button("Launch App ").props.onClick());
+  await render(gate());
   assert.equal(loginCalls, 0);
   await act(async () => button("Existing account").props.onClick());
   assert.equal(selected, "existing");
   assert.deepEqual(destinations, []);
   Object.assign(session, { authenticated: true, authenticationState: "authenticated", pendingAccounts: [] });
-  await render(React.createElement(entry.LaunchAppButton));
-  assert.deepEqual(destinations, ["/nfts"]);
+  await render(gate());
+  assert.match(JSON.stringify(renderer!.toJSON()), /App content/);
 });
 
 test("missing Privy configuration keeps app pages locked and shows the setup message", async () => {

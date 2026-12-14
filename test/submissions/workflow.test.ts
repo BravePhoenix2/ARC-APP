@@ -533,3 +533,40 @@ test("a historical pending art application with AI signals cannot bypass the pub
   const result = await review.PATCH(request("/review", "PATCH", { decision: "APPROVED", artReviewConfirmed: true, reviewNote: "Attempt to approve despite detected generation metadata." }, reviewerCookie), { params: Promise.resolve({ id: legacy.id }) });
   assert.equal(result.status, 409); assert.equal(await db.item.count(), before);
 });
+
+test("rescanned AI art leaves public discovery while owners and recorded buyers retain private access", async () => {
+  const uploaded = await scannedUpload("WEB2_ART");
+  const creator = await db.user.findUniqueOrThrow({ where: { walletAddress: other } });
+  const buyer = await db.user.findUniqueOrThrow({ where: { walletAddress: owner } });
+  const item = await db.item.create({ data: { creatorId: creator.id, itemType: "WEB2_ART", title: "Rescanned sold art", imageUrl: uploaded.url, creationMethod: "HUMAN", category: "PAINTING", priceUsdc: 5, sold: true } });
+  const toggle = await import("../../app/api/watchlist/[id]/route");
+  await toggle.PUT(request("/watchlist", "PUT", undefined, ownerCookie), { params: Promise.resolve({ id: item.id }) });
+  const delivery = { recipient: "Test buyer", phone: "0000000000", addressLine1: "Fictional address", city: "Test city", country: "Test country" };
+  await db.artOrder.create({ data: { itemId: item.id, buyerId: buyer.id, buyerWallet: owner, chainId: 5042002, marketAddress: reviewer, listingId: "123", txHash: `0x${"f".repeat(64)}`, delivery } });
+  await db.item.update({ where: { id: item.id }, data: { creationMethod: "AI_GENERATED" } });
+  const detail = await import("../../app/api/items/[id]/route");
+  const context = { params: Promise.resolve({ id: item.id }) };
+  assert.equal((await detail.GET(request("/item"), context)).status, 404);
+  for (const session of [ownerCookie, otherCookie, reviewerCookie]) {
+    const response = await detail.GET(request("/item", "GET", undefined, session), context);
+    assert.equal(response.status, 200); assert.equal((await response.json()).restrictedArt, true);
+    const image = await imageRoute.GET(request(uploaded.url, "GET", undefined, session), { params: Promise.resolve({ id: uploaded.url.split("/").pop() }) });
+    assert.equal(image.status, 200); assert.equal(image.headers.get("cache-control"), "private, no-store");
+  }
+  const stranger = "0x4444444444444444444444444444444444444444";
+  const strangerCookie = await cookie(stranger);
+  const strangerRequest = request("/item", "GET", undefined, strangerCookie); strangerRequest.headers.set("X-Wallet-Address", stranger);
+  assert.equal((await detail.GET(strangerRequest, context)).status, 404);
+  const imageRequest = request(uploaded.url, "GET", undefined, strangerCookie); imageRequest.headers.set("X-Wallet-Address", stranger);
+  assert.equal((await imageRoute.GET(imageRequest, { params: Promise.resolve({ id: uploaded.url.split("/").pop() }) })).status, 404);
+  const list = (await (await catalog.GET(request("/api/items?itemType=WEB2_ART"))).json()).items;
+  assert.ok(!list.some((entry: { id: string }) => entry.id === item.id));
+  const watchlist = await import("../../app/api/watchlist/route");
+  const saved = await (await watchlist.GET(request("/watchlist", "GET", undefined, ownerCookie))).json();
+  assert.ok(!saved.ids.includes(item.id));
+  const listing = await import("../../app/api/items/[id]/art-listing/route");
+  assert.equal((await listing.POST(request("/listing", "POST", { txHash: `0x${"e".repeat(64)}` }, otherCookie), context)).status, 409);
+  const order = await import("../../app/api/items/[id]/order/route");
+  const retained = await (await order.GET(request("/order", "GET", undefined, ownerCookie), context)).json();
+  assert.equal(retained.order.itemId, item.id); assert.deepEqual(retained.order.delivery, delivery);
+});
