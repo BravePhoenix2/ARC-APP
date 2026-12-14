@@ -23,13 +23,25 @@ Local credentials, database files, backups, dependencies and generated build
 output are ignored by Git. `lib/contracts/studio-deployments.json` contains the
 public ABI and bytecode required by browser contract deployment; keep it checked in.
 
+## Environment files
+
+| File | Purpose |
+| --- | --- |
+| `.env.local` | Local app settings; Next.js and project commands load this automatically |
+| `.env.testnet.local` | Private Supabase and hosted Testnet settings; load explicitly with `node --env-file=.env.testnet.local ...` |
+| `.env.example` | Credential-free template for either environment |
+
+Put real credentials in the appropriate `.local` file. Keep the local SQLite
+database separate from the hosted PostgreSQL configuration until migration and
+hosted verification are complete.
+
 ## Local setup
 
 Use **Node.js 24.x**.
 
 ```sh
 npm ci
-cp -n .env.local.example .env.local
+cp -n .env.example .env.local
 ```
 
 Set `NEXT_PUBLIC_APP_URL=http://localhost:3000` in `.env.local` for local

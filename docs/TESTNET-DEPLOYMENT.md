@@ -29,7 +29,7 @@ Keep local/temporary preview overrides unset on the host: `ARTIQ_LOCAL_PREVIEW`,
 
 ## 2. Configure private services
 
-Use [`.env.testnet.example`](../.env.testnet.example) as the checklist. Enter actual values in Vercel's private environment settings; never commit credentials or add `NEXT_PUBLIC_` to server secrets.
+Use [`.env.example`](../.env.example) as the settings checklist. Its defaults are for local development; keep actual hosted settings in the ignored `.env.testnet.local` and Vercel's private environment settings. Never put credentials in the example file or add `NEXT_PUBLIC_` to server secrets.
 
 | Variables | Required configuration |
 | --- | --- |
@@ -64,8 +64,14 @@ Builds generate Prisma Client and validate configuration; they **do not apply mi
 Keep `.env.local` for local SQLite development. Create the ignored `.env.testnet.local` without overwriting an existing file, then fill it privately with the intended host configuration:
 
 ```sh
-cp -n .env.testnet.example .env.testnet.local
+cp -n .env.example .env.testnet.local
 ```
+
+For the hosted file, set both app origins to `https://articmarketplace.xyz`, use
+managed PostgreSQL connection URLs, set `ARTIQ_UPLOAD_STORAGE=supabase` and
+`ARTIQ_TRUSTED_PROXY=vercel`, and enable `ARTIQ_AI_PIXEL_SCREENING=true` with the
+working Sightengine credentials. Complete the remaining private service settings
+above. Keep `.env.local` unchanged while preparing the hosted database.
 
 Run administrative commands from the repository root with Node 24. `--env-file` loads the hosting values only into that command; existing exported shell variables take precedence, so remove conflicting overrides first.
 
