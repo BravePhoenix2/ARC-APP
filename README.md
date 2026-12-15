@@ -16,6 +16,7 @@ An NFT and original-art marketplace built with Next.js, Prisma and Solidity on
 | `prisma/` | Database schemas, PostgreSQL migrations and legacy SQLite upgrades |
 | `public/` | Images and brand assets used by the app |
 | `scripts/` | Database, deployment, preview and maintenance commands |
+| `workers/scheduler/` | Free Cloudflare Cron Trigger scheduler and cursor state |
 | `test/` | Application, contract, security and load tests |
 | `docs/` | Platform behavior, deployment and operations guides |
 
@@ -83,6 +84,8 @@ wallet services load when entering the app or signing in.
 | `npm run test:app` | Run application tests against disposable fixtures |
 | `npm test` | Run local contract tests; no public deployment |
 | `npm run build` | Build the app with the selected environment |
+| `npm run build:render` | Validate Render settings, generate Prisma Client and build |
+| `npm run start:render` | Serve Render behind authenticated Cloudflare ingress |
 | `npm run release:verify` | Run schema, lint, type, test and build checks |
 | `npm run studio:artifacts` | Compile and export browser deployment artifacts |
 | `npm run testnet:check` | Check configured Testnet services and contracts |
@@ -92,11 +95,18 @@ The first contract compile downloads Solidity. The locked dependency setup and
 Next.js connector aliases support Privy's bundled adapters; some dependencies
 are required by its SDK even when the app does not import them directly.
 
+Application tests use disposable SQLite databases. If the last client generation
+targeted hosted PostgreSQL, regenerate the local client before running them:
+`DATABASE_URL=file:./prisma/dev.db DIRECT_URL= npm run db:generate`. This generates
+code only. Regenerate for the intended database again before starting its app.
+
 ## Guides
 
 - [Platform](docs/PLATFORM.md): sign-in, NFT creation, AI labels, art review, fees,
   auctions and transaction recovery.
-- [Testnet deployment](docs/TESTNET-DEPLOYMENT.md): Vercel, Supabase, domain,
+- [Render deployment](docs/RENDER-DEPLOYMENT.md): free Render service, authenticated
+  Cloudflare ingress and free scheduled jobs.
+- [Vercel deployment](docs/TESTNET-DEPLOYMENT.md): Vercel, Supabase, domain,
   private services, migrations and release acceptance.
 - [Operations](docs/OPERATIONS.md): private artwork storage, retention,
   request protection, catalog reconciliation and load checks.

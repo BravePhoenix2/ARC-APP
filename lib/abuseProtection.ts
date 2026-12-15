@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { isIP } from "node:net";
+import { normalizeClientIp, renderIngressFailure, renderIngressRequired, verifyRenderOrigin } from "@/lib/originProtection";
 import { limitedBody } from "@/lib/requestBody";
 import { NextRequest, NextResponse } from "next/server";
 import { ProtectionStore, emptyCounts, type RateDecision, type SecurityCounts } from "@/lib/protectionStore";
@@ -31,23 +31,17 @@ const state: ProtectionState = globals.artiqProtection ?? (globals.artiqProtecti
 
 /** Do not trust user-controlled forwarding headers without a restricted ingress. */
 export function protectionClientIp(request: NextRequest): string | null {
+  if (renderIngressRequired()) {
+    const verified = verifyRenderOrigin(request.headers);
+    return verified.allowed ? verified.clientIp : null;
+  }
   const proxy = process.env.ARTIQ_TRUSTED_PROXY;
   // Node route adapters do not supply an IP, and Next 15 removed this property.
   // Older/custom server adapters may still supply trusted request metadata.
   const directIp = (request as NextRequest & { readonly ip?: string }).ip;
   const candidate = proxy === "cloudflare" ? request.headers.get("cf-connecting-ip")
     : proxy === "vercel" ? request.headers.get("x-vercel-forwarded-for") : directIp;
-  if (!candidate || candidate.length > 64 || !isIP(candidate)) return null;
-  if (isIP(candidate) === 4) return candidate;
-  // URL canonicalization prevents alternate IPv6 spellings creating new quotas.
-  let normalized: string;
-  try { normalized = new URL(`http://[${candidate}]`).hostname.slice(1, -1); }
-  catch { return null; }
-  if (normalized.startsWith("::ffff:")) {
-    const parts = normalized.slice(7).split(":");
-    if (parts.length === 2) return `${parseInt(parts[0], 16) >> 8}.${parseInt(parts[0], 16) & 255}.${parseInt(parts[1], 16) >> 8}.${parseInt(parts[1], 16) & 255}`;
-  }
-  return normalized;
+  return normalizeClientIp(candidate);
 }
 
 function redisConfig() {
@@ -190,6 +184,8 @@ const ipConcurrency: Record<ProtectionPolicy, number> = {
 export function withAbuseProtection<Args extends unknown[]>(route: string, policy: ProtectionPolicy,
   handler: (request: NextRequest, ...args: Args) => Promise<Response>) {
   return async (request: NextRequest, ...args: Args): Promise<Response> => {
+    const originDenied = renderIngressFailure(request.headers);
+    if (originDenied) return originDenied;
     // Unidentified clients share a bounded budget. Header churn must never
     // create new identities or turn off request and concurrency protection.
     const networkIdentity = protectionClientIp(request) ?? "unidentified-client";

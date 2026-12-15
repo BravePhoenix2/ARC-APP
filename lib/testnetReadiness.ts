@@ -1,4 +1,5 @@
 import { isAddress, zeroAddress } from "viem";
+import { renderIngressRequired, renderOriginConfigurationIssues } from "./originProtection.ts";
 
 /** Static release checks without emitting secrets or contacting providers. */
 export function testnetConfigurationIssues(env: Readonly<Record<string, string | undefined>> = process.env): string[] {
@@ -11,7 +12,14 @@ export function testnetConfigurationIssues(env: Readonly<Record<string, string |
   if (!/^postgres(?:ql)?:\/\//.test(env.DATABASE_URL || "")) issues.push("Configure a managed PostgreSQL DATABASE_URL for the public release.");
   if (!env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()) issues.push("Configure the Privy app ID and allowed origins for the final domain.");
   if (!env.ARTIQ_ADMIN_EMAILS?.trim()) issues.push("Configure at least one verified reviewer email.");
-  if (!["cloudflare", "vercel"].includes(env.ARTIQ_TRUSTED_PROXY || "")) issues.push("Configure a supported trusted proxy and restrict direct origin access; verify its actual client-IP header.");
+  const render = renderIngressRequired(env);
+  if (!["cloudflare", "vercel", "render-cloudflare"].includes(env.ARTIQ_TRUSTED_PROXY || "")) issues.push("Configure a supported trusted proxy and restrict direct origin access; verify its actual client-IP header.");
+  if (render) {
+    issues.push(...renderOriginConfigurationIssues(env));
+    if ((env.CRON_SECRET?.length || 0) < 32) issues.push("Set a server-only CRON_SECRET of at least 32 characters for the authenticated scheduler.");
+    if (env.ARTIQ_AI_PIXEL_SCREENING !== "true") issues.push("Enable ARTIQ_AI_PIXEL_SCREENING=true for the hosted Artic Testnet.");
+    if (env.ARTIQ_LOCAL_BUILD === "true" || env.ARTIQ_SHARED_BUILD === "true") issues.push("Remove local build-slot overrides from Render.");
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.NEXT_PUBLIC_SUPPORT_EMAIL || "")) issues.push("Publish NEXT_PUBLIC_SUPPORT_EMAIL for tester reports and data requests.");
   const feeWallet = env.FEE_RECIPIENT_ADDRESS?.trim() || env.NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT?.trim() || "";
   if (!isAddress(feeWallet) || feeWallet.toLowerCase() === zeroAddress) issues.push("Configure a valid collection creation fee wallet in FEE_RECIPIENT_ADDRESS or NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT.");

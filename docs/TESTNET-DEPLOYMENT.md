@@ -1,5 +1,9 @@
 # Vercel + managed PostgreSQL Testnet deployment
 
+For Render's free Node.js service behind Cloudflare, use
+[Render deployment](RENDER-DEPLOYMENT.md). The Vercel-only build command and
+scheduled-job configuration below do not apply to Render.
+
 This runbook prepares the public **Arc Testnet pilot**, chain **5042002**. Test USDC has no monetary value. Mainnet and real-money payments require a separate release. Completing this document is not evidence that a deployment is already live.
 
 Run the release checks with the final environment and retain their results.

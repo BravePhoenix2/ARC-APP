@@ -142,6 +142,14 @@ Body readers cap bytes before buffering, including missing Content-Length. They 
 
 ### Trusted ingress
 
+For Render, use `ARTIQ_TRUSTED_PROXY=render-cloudflare`,
+`ARTIQ_ORIGIN_VERIFY_SECRET`, and `npm run start:render`. The Node server checks
+the origin secret, canonical Host and custom Cloudflare-stamped client IP before
+Next handles any route. API and cron handlers repeat this check. Standard
+forwarding headers cannot select the rate-limit identity in this mode. See the
+exact [Cloudflare configuration](RENDER-DEPLOYMENT.md#cloudflare-configuration).
+The `cloudflare` mode below alone does not secure a Render origin.
+
 `ARTIQ_TRUSTED_PROXY=cloudflare` uses only CF-Connecting-IP. `vercel` uses only X-Vercel-Forwarded-For. Otherwise only the platform-provided request IP is eligible. Invalid IPs and multi-value headers are rejected as identifiers. IPv6 spellings and IPv4-mapped addresses are normalized. Arbitrary X-Forwarded-For headers are ignored.
 
 Only enable a proxy mode when direct access to the origin is restricted to that trusted proxy. The shared preview command binds `127.0.0.1` and selects Cloudflare mode automatically for a trycloudflare.com host. An internet-accessible origin with a spoofable trusted header would let attackers evade IP limits.

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "artic-testnet-scheduler",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *", "0 3 * * *"] },
+  "vars": { "APP_ORIGIN": "https://articmarketplace.xyz" },
+  "kv_namespaces": [
+    { "binding": "SCHEDULER_STATE", "id": "REPLACE_WITH_FREE_KV_NAMESPACE_ID" }
+  ]
+}

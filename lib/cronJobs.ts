@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { renderIngressFailure } from "./originProtection";
 import type { reconcileCatalogPage } from "@/lib/catalogSync";
 import type { planDataRetention, applyDataRetention } from "@/lib/dataRetention";
 
@@ -6,6 +7,9 @@ const headers = { "Cache-Control": "private, no-store" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
 
 function authorizationFailure(request: Request): Response | undefined {
+  const originDenied = renderIngressFailure(request.headers);
+  if (originDenied) return originDenied;
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { ...headers, Allow: "GET" } });
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 32) return json({ error: "Scheduled jobs are not configured." }, 503);
   const expected = Buffer.from(`Bearer ${secret}`);

@@ -45,4 +45,9 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default function configuration(phase) {
+  if ((process.env.RENDER === "true" || process.env.ARTIQ_TRUSTED_PROXY === "render-cloudflare") && phase === "phase-production-server" && process.env.ARTIQ_RENDER_ORIGIN_GUARD !== "1") {
+    throw new Error("Render must start with npm run start:render so every request passes origin authentication.");
+  }
+  return nextConfig;
+}

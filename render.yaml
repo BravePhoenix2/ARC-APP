@@ -1,0 +1,66 @@
+services:
+  - type: web
+    runtime: node
+    name: artic-testnet
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build:render
+    startCommand: npm run start:render
+    # Omit healthCheckPath: use Render's default TCP probe, with no HTTP bypass.
+    domains:
+      - articmarketplace.xyz
+    envVars:
+      - key: NEXT_PUBLIC_APP_NAME
+        value: Artic
+      - key: NEXT_PUBLIC_APP_URL
+        value: https://articmarketplace.xyz
+      - key: ARTIQ_APP_ORIGIN
+        value: https://articmarketplace.xyz
+      - key: ARTIQ_TRUSTED_PROXY
+        value: render-cloudflare
+      - key: ARTIQ_ORIGIN_VERIFY_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: ARTIQ_DATABASE_POOL_SIZE
+        value: "5"
+      - key: ARTIQ_UPLOAD_STORAGE
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ARTIQ_SUPABASE_STORAGE_BUCKET
+        value: artiq-uploads
+      - key: NEXT_PUBLIC_PRIVY_APP_ID
+        sync: false
+      - key: ARTIQ_ADMIN_EMAILS
+        sync: false
+      - key: NEXT_PUBLIC_SUPPORT_EMAIL
+        sync: false
+      - key: NEXT_PUBLIC_ARC_CHAIN_ID
+        value: "5042002"
+      - key: NEXT_PUBLIC_ARC_RPC_URL
+        value: https://rpc.testnet.arc.io
+      - key: NEXT_PUBLIC_ARC_BLOCK_EXPLORER_URL
+        value: https://explorer.testnet.arc.io
+      - key: NEXT_PUBLIC_ENABLE_TESTNET
+        value: "true"
+      - key: NEXT_PUBLIC_STUDIO_FACTORY_ADDRESS
+        sync: false
+      - key: NEXT_PUBLIC_ART_MARKET_ADDRESS
+        sync: false
+      - key: NEXT_PUBLIC_AUCTION_HOUSE_ADDRESS
+        sync: false
+      - key: NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT
+        sync: false
+      - key: ARTIQ_AI_PIXEL_SCREENING
+        value: "true"
+      - key: SIGHTENGINE_API_USER
+        sync: false
+      - key: SIGHTENGINE_API_SECRET
+        sync: false
