@@ -258,3 +258,58 @@ Before deployment approval:
 - Verify cache bypass, reviewer restrictions, email/wallet login and scheduler
   cursor recovery. Revisit unrelated dependency advisories and legacy metadata
   requirements in the existing release checklist before inviting public testers.
+
+## Security remediation follow-up (16 December 2026)
+
+See [the remediation report](SECURITY-REMEDIATION.md) for the final evidence and
+remaining external setup. Both ignored hosted environment files now have matching
+origin proof and independently generated cron credentials. Their actual values
+must be copied privately into Render, the Cloudflare request-header rule, and
+the Worker secret store as appropriate; this local work did not configure them
+on any hosted platform. Never paste credentials into documentation or CLI args.
+
+PostgreSQL URLs must include `sslmode=verify-full&sslaccept=strict`. The bundled
+public Supabase CA is selected automatically. No extra CA environment variable is
+needed for the current Supabase hosts; `ARTIQ_DATABASE_CA_FILE` optionally selects
+a different trusted file. Both runtime and direct/session connections use verified
+TLS. Native Prisma migrations retain strict verification and are a separate
+acceptance check: they currently fail P1011 on the audit Mac. Do not disable TLS.
+All four current migrations were already applied with matching checksums.
+
+The provider's internal pooler-to-Postgres hop reported `ssl=false`. The owner
+must enable SSL enforcement in Supabase Database Settings, account for the
+resulting restart, and repeat the read-only check. This is a hosted setting and
+was not changed. Confirm the account remains on its free plan; no paid upgrade
+is authorized. The application's verified external TLS does not prove this
+provider-internal hop is encrypted.
+
+Run read-only checks locally with:
+
+```sh
+node --env-file=.env.render.local scripts/check-hosted-security.mjs
+```
+
+The checker performs metadata SELECTs, a Redis PING and Storage metadata GETs. It
+returns failure when externally required backend TLS or model permissions are
+unsafe; it never applies migrations or changes bucket/database settings.
+
+The Render build now includes `npm run security:client`. It fails if known
+server credentials or service-role key formats enter generated browser assets.
+Pages use a fresh CSP nonce and dynamic rendering; HTML/RSC must remain uncached.
+The policy permits wallet WASM, blocks production general eval and arbitrary inline
+scripts, and preserves development HMR. Keep the existing Cloudflare cache-bypass
+rule. Full account/real-wallet login acceptance on the permanent hostname is
+still required after the owner configures Privy's allowed origins.
+
+For the free scheduler, create a real KV namespace in the owner's Cloudflare
+account and replace `REPLACE_WITH_FREE_KV_NAMESPACE_ID` in the Wrangler config.
+Do not invent an ID. Set its `CRON_SECRET` privately to the matching local/Render
+value (for example, use Wrangler's interactive secret prompt). Keep public
+workers.dev/preview URLs disabled. Provisioning and deployment were not performed.
+The origin verification secret belongs only to Render and the Cloudflare header
+transform, not the scheduler. Validate authorized jobs later; this remediation
+did not run catalog/maintenance writes against the hosted database.
+
+The bucket remains private with no direct-access policies. Its provider-side
+4 MiB limit still needs to be configured by the owner. The application enforces
+4 MiB both before processing and at the storage boundary in the meantime.

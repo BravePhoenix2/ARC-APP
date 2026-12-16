@@ -110,3 +110,5 @@ code only. Regenerate for the intended database again before starting its app.
   private services, migrations and release acceptance.
 - [Operations](docs/OPERATIONS.md): private artwork storage, retention,
   request protection, catalog reconciliation and load checks.
+
+Security verification and remaining dashboard work: [security remediation report](docs/SECURITY-REMEDIATION.md).

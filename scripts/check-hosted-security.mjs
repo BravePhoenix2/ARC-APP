@@ -1,6 +1,8 @@
 // Run with: node --env-file=.env.render.local scripts/check-hosted-security.mjs
 // Metadata SELECTs, a Redis PING, and Storage metadata GETs only. No writes.
 import { readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import pg from "pg";
 import { parse } from "dotenv";
@@ -30,7 +32,18 @@ async function database() {
     const unsafe = tables.rows.filter((t) => !t.rls || t.policies || t.anon_grants || t.authenticated_grants || t.anon_columns || t.authenticated_columns || t.public_grants);
     const storage = await client.query("SELECT c.relname AS table_name, c.relrowsecurity AS rls, (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid=c.oid) AS policies FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='storage' AND c.relname IN ('objects','buckets')");
     const role = await client.query("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user");
-    result.database = { verifiedTls: client.connection.stream.authorized === true, expectedTables: models.length, foundTables: tables.rows.length, unsafeTables: unsafe, role: role.rows[0], storage: storage.rows };
+    const backendTls = await client.query("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()");
+    const migrationRows = await client.query('SELECT migration_name,checksum,finished_at IS NOT NULL AS finished,rolled_back_at IS NOT NULL AS rolled_back FROM "_prisma_migrations"');
+    const migrations = readdirSync("prisma/migrations", { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => {
+      const checksum = createHash("sha256").update(readFileSync(`prisma/migrations/${entry.name}/migration.sql`)).digest("hex");
+      return { name: entry.name, applied: migrationRows.rows.some((row) => row.migration_name === entry.name && row.checksum === checksum && row.finished && !row.rolled_back) };
+    });
+    result.database = { verifiedTls: client.connection.stream.authorized === true, poolerBackendTls: backendTls.rows[0]?.ssl ?? null, expectedTables: models.length, foundTables: tables.rows.length, unsafeTables: unsafe, role: role.rows[0], storage: storage.rows, migrations };
+    if (backendTls.rows[0]?.ssl !== true) {
+      result.externalConfigurationRequired = ["Enable Supabase SSL enforcement and verify the pooler-to-database TLS hop."];
+      process.exitCode = 1;
+    }
+    if (migrations.some((migration) => !migration.applied)) process.exitCode = 1;
     await client.query("ROLLBACK");
     if (unsafe.length || tables.rows.length !== models.length || storage.rows.length !== 2 || storage.rows.some((t) => !t.rls || t.policies)) process.exitCode = 1;
   } finally { await client.end().catch(() => {}); }

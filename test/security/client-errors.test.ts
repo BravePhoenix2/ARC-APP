@@ -23,6 +23,7 @@ test("browser asset checks catch leaked Redis, database passwords and new Supaba
     writeFileSync(file, `export const leaked = "${secret}";`);
     const leaks = clientSecretLeaks([file], [{ ARTIQ_SECURITY_REDIS_TOKEN: secret }]);
     assert.equal(leaks.length, 1); assert.ok(!JSON.stringify(leaks).includes(secret));
+    assert.equal(clientSecretLeaks([file], [{ DATABASE_URL: `postgresql://user:${secret}@db.example/app` }]).length, 1);
     writeFileSync(file, "const leaked='sb_secret_synthetic_example_regression_key';");
     assert.equal(clientSecretLeaks([file], []).length, 1);
     writeFileSync(file, "const safe='public-app-id';"); assert.deepEqual(clientSecretLeaks([file], [{ NEXT_PUBLIC_PRIVY_APP_ID: "public-app-id" }]), []);

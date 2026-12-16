@@ -944,7 +944,7 @@ test("mint-access returns a sanitized service error when the database fails", as
   const marker = "synthetic-private-database-credential-regression";
   const delegate = db.item;
   const original = delegate.findFirst;
-  delegate.findFirst = async () => { throw new Error(`Database connection failed: ${marker}`); };
+  delegate.findFirst = () => { throw new Error(`Database connection failed: ${marker}`); };
   try {
     const response = await access.POST(request(`/api/items/${item.id}/mint-access`, { action: "freeze" }), { params: Promise.resolve({ id: item.id }) });
     assert.equal(response.status, 503);

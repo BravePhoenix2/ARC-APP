@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
@@ -22,15 +23,19 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-artic-script-nonce") || undefined;
   return (
     <html lang="en" className={raleway.variable}>
       <head>
         <script
+          nonce={nonce}
           // Runs before paint to avoid a flash of the wrong theme: applies the
           // saved preference, or the OS preference if the user hasn't chosen yet.
           dangerouslySetInnerHTML={{
