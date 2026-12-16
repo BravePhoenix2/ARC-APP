@@ -24,3 +24,11 @@ native engine still reported P1011 on the audit Mac despite strict CA settings;
 it must be retested on the target Linux environment/current provider certificate
 chain before a future migration. This is never worked around by turning off
 certificate verification. See `docs/SECURITY-REMEDIATION.md`.
+
+The owner's official dashboard download on 16 December 2026 was verified
+byte-identical to this bundled certificate. After the owner enabled Supabase
+SSL enforcement, both poolers' client and backend hops verified as TLS 1.3.
+Native Prisma on the audit Mac remains blocked: Apple's native verifier reports
+excessive server-leaf lifetime (1,825 days) and missing Server Authentication EKU.
+Replacing this correct root CA cannot repair the provider-managed leaf. No trust
+exception or verification bypass was installed. See the TLS follow-up report.

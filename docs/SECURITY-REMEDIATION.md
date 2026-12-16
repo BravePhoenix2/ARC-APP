@@ -2,6 +2,8 @@
 
 **Deployment decision: NOT READY until the external TLS and platform configuration below is completed.** The production dependency audit is clean and local application protections pass. Native Prisma migration TLS remains blocked on the audit Mac; verification has not been disabled. No deployment, push, contract change, or hosted data/permission/storage-setting change was performed.
 
+**TLS follow-up, 16 December 2026:** the owner enabled Supabase SSL enforcement. Strict Node connections to transaction port 6543 and session port 5432 now verify the official CA and hostname, with TLS 1.3 on both client and pooler-to-database hops. The downloaded `prod-ca-2021.crt` is byte-identical to the bundled CA. Prisma `migrate status` was attempted without applying migrations but remains blocked by native certificate validation. macOS's native verifier identifies the server leaf's 1,825-day lifetime and missing Server Authentication EKU as the causes; see the detailed follow-up below.
+
 ## Findings and resolution
 
 | Previous finding | Implemented locally | Verified evidence | Remaining requirement |
@@ -13,7 +15,7 @@
 | PostgreSQL external TLS disabled / SELF_SIGNED_CERT_IN_CHAIN | Bundled the authentic public Supabase CA; explicit verified pg TLS; reject unsafe options; strict migration URL; release validation | Both runtime transaction pooler and direct/session endpoint connect with certificate-authorized TLS and read-only SELECTs | See native-engine and provider-internal hop findings below. No verification bypass is allowed. |
 | Prisma migration TLS | Native URL uses `sslmode=require`, `sslaccept=strict`, `sslcert` with the trusted CA; preserves pooled runtime and separate migration URL | URL, CA existence, strict parameters and local SQLite generation/tests verified. All four hosted migration names/checksums already match | Native CLI read-only SELECT fails P1011 on this Mac. Retest the current provider CA/chain with a compatible native engine/target Linux before future migration work. Do not claim migration connectivity is verified or disable validation. |
 | Database grants/RLS unverified | Added a reusable strictly read-only provider checker | All 20 application tables: RLS on, zero browser policies, no PUBLIC/anon/authenticated table or column privileges. Storage buckets/objects: RLS on, zero direct-access policies | Current postgres role has BYPASSRLS. A separate least-privilege application role is further external hardening; no grants were changed. |
-| Provider-internal pooler TLS | Checker now distinguishes application-to-pooler TLS from the pooler's database connection | External TLS is authorized; `pg_stat_ssl` reports the pooler backend hop is **not encrypted** | Owner must enable Supabase SSL enforcement, plan for the provider-required restart, and repeat the check. Confirm it remains available on the current free plan; no paid upgrade is authorized. |
+| Provider-internal pooler TLS | Checker distinguishes both hops; owner subsequently enabled enforcement | Follow-up confirms TLS 1.3 on client and backend hops through both poolers | **RESOLVED / VERIFIED.** No hosted setting was changed by the agent. |
 | 31 production dependency entries | Compatible framework/SDK patches, scoped patched leaf overrides, and removal of obsolete dependencies through upstream upgrades | Current `npm audit --omit=dev`: **0 vulnerabilities**. All current baseline entries assessed below | Development-only warnings remain; see their separate risk assessment. |
 | Raw mint-access errors | Only explicitly authored validation errors are returned; unexpected failures return generic 503 | Real route regression injects a database failure containing a synthetic credential marker and verifies the marker is absent | None for the identified disclosure. |
 | Similar API error disclosure | Typed validation in mint, delivery, auction and amount helpers; safe errors in order/auction endpoints; parser diagnostics sanitized in submissions | Full application/contract tests pass; expected validation feedback is retained | Continue using explicit validation classes for future endpoint changes. |
@@ -35,9 +37,9 @@ Both private hosted URLs explicitly request `sslmode=verify-full&sslaccept=stric
 
 The public CA was downloaded over verified HTTPS from Supabase's published S3 location. Its SHA-256 fingerprint is pinned by the TLS regression test and documented beside the certificate. No system trust store was modified.
 
-Native Prisma's read-only test returned **P1011: certificate not trusted**, despite the correct strict URL and readable CA. Process-scoped root trust and a cryptographically root-verified intermediate were investigated without disabling verification; neither resolved it. The tested workaround was not adopted. A provider/engine/platform certificate-chain acceptance check remains required; the exact cause is not claimed as proven. All four existing hosted migrations match the repository, so this release currently requires no schema migration. Future migration operations must wait for a verified native TLS connection. A read-only probe of the standard direct host also failed DNS resolution in this environment; no endpoint or credential was changed.
+Native Prisma's read-only test returned **P1011: certificate not trusted**, despite the correct strict URL and readable CA. Process-scoped root trust and a cryptographically root-verified intermediate were investigated without disabling verification; neither resolved it. The tested workaround was not adopted. The follow-up native macOS verifier rejects the server leaf for excessive lifetime and missing Server Authentication EKU; the correct CA alone cannot repair the provider-managed leaf certificate. All four existing hosted migrations match the repository, so this release currently requires no schema migration. Future migration operations must wait for a verified native TLS connection. A read-only probe of the standard direct host also failed DNS resolution in this environment; no endpoint or credential was changed.
 
-The provider-internal unencrypted hop is separate from that native-engine problem. Supabase documents that its pooler can terminate client TLS and connect to Postgres without TLS until SSL enforcement is enabled. The owner must change that external setting and recheck; this task explicitly prohibited changing it.
+The initial provider-internal unencrypted hop was separate from the native-engine problem. The owner subsequently enabled SSL enforcement, and the follow-up verified TLS 1.3 on that hop through both poolers. This external TLS finding is resolved; the native macOS leaf-certificate policy rejection remains.
 
 ## Dependency investigation
 
@@ -100,12 +102,12 @@ The full-tree audit reports **16 affected entries: 4 high and 12 moderate**, all
 - Render production build: passed with the actual corrected private hosted environment and automatic browser-secret scan. No migration or deployment command runs in that build.
 - Built-app checks: ordinary Next startup refused; direct root/assets/API/health/cron rejected; wrong host/spoofed IP list rejected; cron without its Bearer token rejected; valid edge pages/assets served; nonces fresh across requests; all 33 page scripts nonced; no origin credential or synthetic HttpOnly-cookie marker reflected in response metadata.
 - Isolated Chrome: React hydration succeeds, authorized nonce script executes, injected inline script remains blocked, no uncaught JavaScript exception in that test. Test proxy blocked API forwarding and non-GETs; no live account/wallet transaction was attempted.
-- Read-only providers: both pg endpoints certificate-authorized; 20 tables protected; four migration checksums match; Redis authenticated PING succeeds; bucket metadata private; replacement Supabase key succeeds; exposed legacy key returns 401. Backend-hop TLS and native migration TLS remain explicitly unresolved.
+- Read-only providers: both pg endpoints certificate-authorized; 20 tables protected; four migration checksums match; Redis authenticated PING succeeds; bucket metadata private; replacement Supabase key succeeds; exposed legacy key returns 401. Backend-hop TLS was verified after the owner enabled enforcement; native migration TLS remains blocked on this Mac.
 - Temporary browsers/servers stopped, local SQLite client restored after build verification, local retained database bytes and protected contract files unchanged.
 
 ## External configuration still required
 
-1. **Supabase:** enable SSL enforcement without upgrading to a paid plan, accounting for the documented restart; re-run the read-only checker and require `poolerBackendTls=true`. Recheck native Prisma strict TLS against the provider's current CA/chain and compatible target engine before any future migration. Set the private bucket limit to 4 MiB; retain PNG/JPEG/WebP and no direct browser storage policies. Consider a scoped backend database role and verify backups/restore independently. None of these hosted settings were changed here.
+1. **Supabase:** SSL enforcement is now enabled and `poolerBackendTls=true` was verified through both poolers. Resolve the provider leaf certificate's macOS lifetime/EKU compatibility and recheck native Prisma strict TLS before any future migration. Set the private bucket limit to 4 MiB; retain PNG/JPEG/WebP and no direct browser storage policies. Consider a scoped backend database role and verify backups/restore independently. None of these hosted settings were changed here.
 2. **Render Free:** use Node 24, build `npm ci --include=dev && npm run build:render`, start `npm run start:render`, default TCP health check, auto-deploy off during acceptance. Copy the corrected private environment values into Render. Keep the bundled CA file in the source. No additional CA env variable is needed for the current Supabase hostnames. Do not use `db:push`, seed/reset or an automatic migration during deployment.
 3. **Cloudflare Free:** proxied canonical domain, valid Render custom-domain certificate, Full (strict), HTTPS redirect. On every request for `articmarketplace.xyz`, **SET** `X-Artic-Origin-Verify` to the matching private origin secret and **SET dynamically** `X-Artic-Client-IP` to `to_string(ip.src)`. Overwrite incoming values. Bypass cache outside `/_next/static/` and `/brand/`, especially HTML/RSC/API/uploads/cron. Do not challenge authenticated cron with an interactive browser check.
 4. **Workers/KV Free:** create an actual namespace and copy its real ID into the existing Wrangler placeholder. Set `CRON_SECRET` in the Worker secret store to the matching Render/local value, using an interactive secret prompt rather than CLI arguments. Keep workers.dev/preview endpoints disabled. Catalog is every five minutes; maintenance is 03:00 UTC / 04:00 WAT daily. Validate authorized jobs only after separate authorization; this task did not run hosted catalog/maintenance writes.
@@ -128,3 +130,25 @@ Render Free does not provide the web-service network allowlist needed to exclude
 - [Render network allowlist availability](https://render.com/docs/inbound-ip-rules)
 
 No credential values are included in this report.
+
+## Official certificate and TLS follow-up
+
+User-provided file: `/Users/mac1/Downloads/prod-ca-2021.crt`. It is a valid CA, expires on 26 April 2031, and is byte-for-byte identical to the repository's bundled public Supabase Root 2021 CA. Tests explicitly used the downloaded file; the portable identical bundled copy remains the application default. No certificate replacement or credential/environment-file change was necessary.
+
+| Check | Result |
+| --- | --- |
+| Transaction pooler, port 6543 | **PASS:** certificate + hostname verified, TLS 1.3, READ ONLY transaction |
+| Session pooler, port 5432 | **PASS:** certificate + hostname verified, TLS 1.3, READ ONLY transaction |
+| Pooler-to-Postgres through transaction pooler | **PASS:** `pg_stat_ssl.ssl=true`, TLS 1.3 |
+| Pooler-to-Postgres through session pooler | **PASS:** `pg_stat_ssl.ssl=true`, TLS 1.3 |
+| `prisma migrate status` using session pooler | **BLOCKED:** exit 1, schema-engine error; no migrations applied |
+| Separate native-engine READ ONLY SELECT | **BLOCKED:** confirms P1011, certificate not trusted |
+| Independent Node migration metadata comparison | Four repository migrations match applied, completed, non-rolled-back records and checksums |
+
+A password-free PostgreSQL STARTTLS inspection verified the presented certificate chain and hostname using the official CA. macOS native verification with the same explicit CA reports OSStatus **-67901**, `OtherTrustValidityPeriod` and `ServerAuthEKU`. The pooler server certificate is valid from 12 March 2025 to 11 March 2030 (**1,825 days**) and has no EKU extension. Apple's native TLS policy requires a server-authentication EKU and no more than 825 days for certificates issued after 1 July 2019. This explains why Node/OpenSSL CA-and-hostname verification can succeed while native Prisma on this Mac rejects the certificate.
+
+The remaining TLS blocker is the provider-managed server leaf's compatibility with macOS native TLS, not a missing or different root CA. Obtain a compliant pooler certificate/chain from Supabase, or verify native Prisma with strict verification in the intended supported Linux environment before relying on it; Linux success has not been claimed or tested here. Do not use `accept_invalid_certs`, disable hostname/CA checks, or install a broad trust exception to suppress the errors.
+
+No migrations were applied. Only metadata SELECTs and certificate handshakes were used. Database records, passwords, permissions, hosted settings and system/keychain trust settings were not changed. No GitHub push or deployment occurred.
+
+[Apple's TLS certificate requirements](https://support.apple.com/en-us/103769).

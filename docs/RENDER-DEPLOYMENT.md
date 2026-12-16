@@ -276,12 +276,11 @@ TLS. Native Prisma migrations retain strict verification and are a separate
 acceptance check: they currently fail P1011 on the audit Mac. Do not disable TLS.
 All four current migrations were already applied with matching checksums.
 
-The provider's internal pooler-to-Postgres hop reported `ssl=false`. The owner
-must enable SSL enforcement in Supabase Database Settings, account for the
-resulting restart, and repeat the read-only check. This is a hosted setting and
-was not changed. Confirm the account remains on its free plan; no paid upgrade
-is authorized. The application's verified external TLS does not prove this
-provider-internal hop is encrypted.
+The initial audit found `ssl=false` on the provider's pooler-to-Postgres hop.
+The owner has since enabled SSL enforcement. The certificate follow-up now
+verifies TLS 1.3 on both the client and provider-internal hops through transaction
+and session poolers. No hosted setting was changed by the agent. Keep the
+account on its existing free plan; no paid upgrade is authorized.
 
 Run read-only checks locally with:
 
@@ -313,3 +312,10 @@ did not run catalog/maintenance writes against the hosted database.
 The bucket remains private with no direct-access policies. Its provider-side
 4 MiB limit still needs to be configured by the owner. The application enforces
 4 MiB both before processing and at the storage boundary in the meantime.
+
+TLS follow-up: the owner has enabled Supabase SSL enforcement. Read-only checks
+now verify TLS 1.3 on client and provider-internal hops through both poolers.
+The official downloaded CA matches the bundled CA. The remaining native Prisma
+issue is macOS rejection of the provider server leaf's lifetime/EKU profile;
+see the detailed [TLS follow-up](SECURITY-REMEDIATION.md#official-certificate-and-tls-follow-up).
+No verification bypass was used, and no migrations were applied.
