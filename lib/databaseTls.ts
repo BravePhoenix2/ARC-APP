@@ -44,6 +44,6 @@ export function prismaMigrationUrl(url: string, env: Environment = process.env) 
   const { parsed, caFile } = configuration(url, env);
   parsed.searchParams.set("sslmode", "require");
   parsed.searchParams.set("sslaccept", "strict");
-  if (caFile) parsed.searchParams.set("sslrootcert", caFile);
+  if (caFile) parsed.searchParams.set("sslcert", caFile);
   return parsed.href;
 }
