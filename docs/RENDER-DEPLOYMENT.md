@@ -309,9 +309,10 @@ The origin verification secret belongs only to Render and the Cloudflare header
 transform, not the scheduler. Validate authorized jobs later; this remediation
 did not run catalog/maintenance writes against the hosted database.
 
-The bucket remains private with no direct-access policies. Its provider-side
-4 MiB limit still needs to be configured by the owner. The application enforces
-4 MiB both before processing and at the storage boundary in the meantime.
+The owner has configured the bucket. The final read-only metadata check confirms
+`file_size_limit=4194304`, `public=false`, and exactly `image/png`, `image/jpeg`
+and `image/webp`. No direct-access storage policies exist. The application also
+enforces 4 MiB before processing and at the storage boundary.
 
 TLS follow-up: the owner has enabled Supabase SSL enforcement. Read-only checks
 now verify TLS 1.3 on client and provider-internal hops through both poolers.
@@ -319,3 +320,38 @@ The official downloaded CA matches the bundled CA. The remaining native Prisma
 issue is macOS rejection of the provider server leaf's lifetime/EKU profile;
 see the detailed [TLS follow-up](SECURITY-REMEDIATION.md#official-certificate-and-tls-follow-up).
 No verification bypass was used, and no migrations were applied.
+
+
+## Native Prisma verification on Linux before release
+
+Node PostgreSQL connectivity and encrypted backend hops have passed. These do
+not verify the separate Prisma native migration engine. On the audit Mac, the
+provider pooler leaf fails native lifetime/EKU policy (P1011). The official root
+CA is already bundled and correct. Linux native-engine acceptance remains
+unverified; do not assume it will succeed.
+
+Use a Linux environment matching Render's Node 24/OpenSSL runtime, retaining the
+locked dependency versions and bundled CA. Install dependencies on Linux rather
+than copying macOS native binaries. Keep the private hosted environment file
+outside version control; do not enable debug logging or weaken TLS settings.
+`DIRECT_URL` must remain the session pooler on 5432, with the runtime on 6543.
+With the private file securely available in that environment, run only:
+
+```sh
+npm ci --include=dev
+node --env-file=.env.render.local node_modules/prisma/build/index.js migrate status
+node --env-file=.env.render.local scripts/check-hosted-security.mjs
+```
+
+Acceptance requires `migrate status` exit 0, all four existing migrations applied,
+strict certificate verification, and the hosted checker passing. No migration
+apply/deploy/resolve, schema push, seed or reset belongs in this verification.
+`prisma.config.ts` maps the strict migration URL to `sslmode=require`,
+`sslaccept=strict` and the explicit public `sslcert`; the Node client separately
+requires CA and hostname verification. A TLS failure blocks migration operations
+until the provider chain/native runtime issue is resolved. Never use invalid
+certificate acceptance, `NODE_TLS_REJECT_UNAUTHORIZED=0` or trust exceptions.
+
+This verification can run on an existing local Linux host/container without a
+paid service. No Linux result or live Render configuration is claimed by the
+local macOS checks. See the [final preflight report](SECURITY-REMEDIATION.md#final-pre-deployment-verification-16-december-2026).

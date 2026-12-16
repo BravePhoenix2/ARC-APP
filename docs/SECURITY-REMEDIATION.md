@@ -1,6 +1,6 @@
 # Artic security remediation — 16 December 2026
 
-**Deployment decision: NOT READY until the external TLS and platform configuration below is completed.** The production dependency audit is clean and local application protections pass. Native Prisma migration TLS remains blocked on the audit Mac; verification has not been disabled. No deployment, push, contract change, or hosted data/permission/storage-setting change was performed.
+**Repository decision: READY for a reviewed commit and push. Public deployment remains conditional on the external platform configuration and Linux native Prisma verification below.** The production dependency audit is clean and local application protections pass. Native Prisma migration TLS remains blocked on the audit Mac; verification has not been disabled. No deployment, push, contract change, or hosted data/permission/storage-setting change was performed.
 
 **TLS follow-up, 16 December 2026:** the owner enabled Supabase SSL enforcement. Strict Node connections to transaction port 6543 and session port 5432 now verify the official CA and hostname, with TLS 1.3 on both client and pooler-to-database hops. The downloaded `prod-ca-2021.crt` is byte-identical to the bundled CA. Prisma `migrate status` was attempted without applying migrations but remains blocked by native certificate validation. macOS's native verifier identifies the server leaf's 1,825-day lifetime and missing Server Authentication EKU as the causes; see the detailed follow-up below.
 
@@ -21,7 +21,7 @@
 | Similar API error disclosure | Typed validation in mint, delivery, auction and amount helpers; safe errors in order/auction endpoints; parser diagnostics sanitized in submissions | Full application/contract tests pass; expected validation feedback is retained | Continue using explicit validation classes for future endpoint changes. |
 | Browser secret exposure | Release validation rejects private `NEXT_PUBLIC_` values; Render build scans public assets, browser JS and generated HTML/RSC | Final build's browser-secret check passes; negative tests catch Redis tokens, DB passwords and Supabase secret formats without echoing values | This detects configured secrets and key formats; no source scanner can prove safety against every encoding or future runtime flow. |
 | Incomplete script CSP | Fresh request nonce, strict dynamic script policy, no production general eval/unsafe inline, wallet WASM allowed; theme script gets nonce | All 33 page scripts have matching nonces; live isolated Chrome hydrates React and blocks injected inline script. Origin proof is stripped from page middleware metadata | Pages now render dynamically. Keep HTML/RSC uncached. Full real-account wallet/login acceptance remains a later check on the permanent allowed hostname. |
-| Artwork bucket size limit unset | Retained multipart/decode/output limits and added 4 MiB validation at the storage boundary for both providers | Exact boundary, oversized processed image and zero-network rejection tests pass; legacy bounded reads preserved | Bucket is private and PNG/JPEG/WebP-only, but its provider limit remains unset. Owner should set 4 MiB; no bucket setting or object changed. |
+| Artwork bucket size limit unset | Retained multipart/decode/output limits and added 4 MiB validation at the storage boundary for both providers; owner subsequently configured the bucket | Saved metadata now confirms `file_size_limit=4194304`, `public=false`, and exactly PNG/JPEG/WebP; boundary regression tests pass | **RESOLVED / VERIFIED.** No bucket setting or object was changed by the agent. |
 | Trusted proxy / origin bypass | Existing all-path Node guard, constant-time proof, canonical Host, custom IP validation and forwarding-header cleanup preserved | Regression and built-app tests reject direct pages/assets/API/health/cron, spoofed IP lists, wrong hosts and ordinary `next start` | Actual Cloudflare-to-Render behavior requires post-configuration acceptance; nothing was deployed. |
 | Redis limits / outage protection | Existing quotas, HMAC identities and bounded fallback preserved | Redis HTTPS authenticated PING succeeds; rate-limit regressions pass | Monitor free command quotas; no hosted quota counters were deliberately mutated by the connectivity check. |
 | Scheduler incomplete | Authentication and bounded durable cursor recovery retained; namespace placeholder left intact | Scheduler tests cover auth, fixed origin, redirects, malformed/challenged responses, stalled cursors and maintenance isolation | Create a real free KV namespace, replace the placeholder, set the secret, and configure/deploy only when authorized. No ID was invented. |
@@ -107,7 +107,7 @@ The full-tree audit reports **16 affected entries: 4 high and 12 moderate**, all
 
 ## External configuration still required
 
-1. **Supabase:** SSL enforcement is now enabled and `poolerBackendTls=true` was verified through both poolers. Resolve the provider leaf certificate's macOS lifetime/EKU compatibility and recheck native Prisma strict TLS before any future migration. Set the private bucket limit to 4 MiB; retain PNG/JPEG/WebP and no direct browser storage policies. Consider a scoped backend database role and verify backups/restore independently. None of these hosted settings were changed here.
+1. **Supabase:** SSL enforcement is now enabled and `poolerBackendTls=true` was verified through both poolers. Resolve the provider leaf certificate's macOS lifetime/EKU compatibility and recheck native Prisma strict TLS before any future migration. The saved private bucket limit is now verified as exactly 4,194,304 bytes, with only PNG/JPEG/WebP and no direct browser storage policies; retain these settings. Consider a scoped backend database role and verify backups/restore independently. None of these hosted settings were changed here.
 2. **Render Free:** use Node 24, build `npm ci --include=dev && npm run build:render`, start `npm run start:render`, default TCP health check, auto-deploy off during acceptance. Copy the corrected private environment values into Render. Keep the bundled CA file in the source. No additional CA env variable is needed for the current Supabase hostnames. Do not use `db:push`, seed/reset or an automatic migration during deployment.
 3. **Cloudflare Free:** proxied canonical domain, valid Render custom-domain certificate, Full (strict), HTTPS redirect. On every request for `articmarketplace.xyz`, **SET** `X-Artic-Origin-Verify` to the matching private origin secret and **SET dynamically** `X-Artic-Client-IP` to `to_string(ip.src)`. Overwrite incoming values. Bypass cache outside `/_next/static/` and `/brand/`, especially HTML/RSC/API/uploads/cron. Do not challenge authenticated cron with an interactive browser check.
 4. **Workers/KV Free:** create an actual namespace and copy its real ID into the existing Wrangler placeholder. Set `CRON_SECRET` in the Worker secret store to the matching Render/local value, using an interactive secret prompt rather than CLI arguments. Keep workers.dev/preview endpoints disabled. Catalog is every five minutes; maintenance is 03:00 UTC / 04:00 WAT daily. Validate authorized jobs only after separate authorization; this task did not run hosted catalog/maintenance writes.
@@ -152,3 +152,47 @@ The remaining TLS blocker is the provider-managed server leaf's compatibility wi
 No migrations were applied. Only metadata SELECTs and certificate handshakes were used. Database records, passwords, permissions, hosted settings and system/keychain trust settings were not changed. No GitHub push or deployment occurred.
 
 [Apple's TLS certificate requirements](https://support.apple.com/en-us/103769).
+
+
+## Final pre-deployment verification — 16 December 2026
+
+**Ready to commit and push the reviewed repository changes. Public deployment
+is still conditional on external platform configuration and strict Linux native
+Prisma acceptance.** These are separate decisions; nothing was committed,
+pushed, deployed or migrated by this verification.
+
+| Check | Result | Evidence and scope |
+| --- | --- | --- |
+| Saved bucket size | **PASS** | Authenticated metadata GET returns `file_size_limit=4194304` exactly (4 MiB). |
+| Bucket privacy and MIME types | **PASS** | `public=false`; exactly `image/png`, `image/jpeg`, `image/webp`. No extra MIME types. Storage objects/buckets retain RLS and zero direct-access policies. |
+| Database connectivity/security | **PASS** | Strict CA/hostname verification on runtime transaction and migration session connections; runtime backend hop encrypted. Earlier TLS follow-up verified TLS 1.3 on both hops through both poolers. All 20 application tables retain RLS with no browser/public grants or policies. All four existing migration checksums match finished, non-rolled-back entries. SELECTs were performed inside read-only transactions. |
+| Redis connectivity | **PASS** | Authenticated HTTPS REST PING returns HTTP 200 / PONG; no keys written. |
+| Supabase storage connectivity | **PASS** | Replacement secret receives HTTP 200 for private bucket metadata. No object upload, deletion or configuration update performed. |
+| Sightengine connectivity | **PASS** | Authenticated `genai` request returns HTTP 200 and a valid model response. Used one synthetic local image, no stored artwork; provider reported 5 operations against existing quota. No application records were changed. |
+| Local Render environments | **PASS** | Both ignored hosted files validate; all 30 required Blueprint/Redis values are present and match. Contract address formats pass, origin/cron secrets have the required 64-character lowercase hexadecimal format, and origin/cron/rate-limit secrets are independent. Files have mode 600 and no forbidden local override is configured. This verifies local files, not the Render dashboard. |
+| Private-file Git exclusions | **PASS** | `.env.local`, `.env.testnet.local` and `.env.render.local` are ignored and untracked. `.env*`/`.dev.vars*` probes pass; safe example templates remain eligible for Git. No private environment, database, credential or private-key file is tracked. |
+| Active credential scan | **PASS** | No known current credentials in 420 eligible working files, staged content or 1,155 historical blobs across local refs. No server secret assigned to a public environment variable. Browser-secret scanner passes 265 built/public assets. These are credential-value and format checks, not a claim that every possible unknown credential can be recognized. |
+| Historical exposure | **WARNING** | The known revoked legacy service-role key remains in history at `.env.testnet.example`, commit `02189ce36d062ad0d385a661759397c34f415420`. It still returns HTTP 401. Two other historical secret-format matches and the working-tree match are deliberate synthetic fixtures in `test/security/client-errors.test.ts`, not credentials. No history rewrite performed. |
+| Pending Git changes | **PASS** | Reviewed documentation only: `docs/RENDER-DEPLOYMENT.md` and `docs/SECURITY-REMEDIATION.md`. No accidental files, secret values, application/contract changes or staged files. The public CA README follow-up is already in HEAD. |
+| Render build/start commands | **PASS** | Node 24; build `npm ci --include=dev && npm run build:render`; start `npm run start:render`. Blueprint and package scripts agree; guarded server binds the supplied PORT. Neither command applies migrations/seeds. Build/start were verified in the earlier remediation; this documentation-only pass did not repeat the production build. |
+| Production dependency audit | **PASS** | Fresh `npm audit --omit=dev --json`: 0 total, including 0 high/critical. This does not claim the development dependency tree is advisory-free; its 16 prior findings remain documented above. No dependencies installed/changed in this verification. |
+| Fresh local regression checks | **PASS** | 85 security/database tests, 0 failures; lint has no warnings/errors; TypeScript has no errors; browser-secret and whitespace checks pass. Local-server tests passed after using permitted localhost socket access. The earlier complete 523-application/70-contract suites remain prior evidence, not newly rerun results. |
+| Linux native Prisma TLS | **WARNING** | Not yet tested. Node TLS success does not validate the native migration engine. macOS P1011 remains documented. See the exact Linux read-only acceptance procedure in the deployment guide. |
+| External platforms and cost | **WARNING** | Copy local values privately into Render; verify Cloudflare domain/TLS/SET-header/cache rules, real Workers KV namespace and cron secret, and Privy allowed origin/account acceptance. Dashboard state and billing plans were not accessed here. No paid services or plan changes introduced; stay within existing free quotas. Render Free cannot network-block direct requests before they reach its edge. |
+
+The PostgreSQL application role still has BYPASSRLS. It remains server-only;
+review a separate least-privilege role as external hardening. No permissions or
+hosted records were changed. The free Worker configuration still intentionally
+contains `REPLACE_WITH_FREE_KV_NAMESPACE_ID`; use the real dashboard-created ID,
+never a fabricated one. Authenticated live jobs were not invoked.
+
+Commands prepared for the user, **not executed**:
+
+```sh
+git add -- docs/RENDER-DEPLOYMENT.md docs/SECURITY-REMEDIATION.md
+git diff --cached --check
+git commit -m "docs: record final pre-deployment security verification"
+```
+
+No credential values are included. No push, deployment, migration application,
+password change, hosted setting update or smart-contract change was performed.
