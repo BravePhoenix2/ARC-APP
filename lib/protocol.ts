@@ -1,3 +1,4 @@
+import { InputValidationError } from "@/lib/inputValidation";
 import { isAddress, parseAbi, parseUnits, formatUnits, zeroAddress, type Address } from "viem";
 import { arcChain } from "@/lib/arcConfig";
 
@@ -30,9 +31,9 @@ export const platformFeeAbi = parseAbi([
 ]);
 
 export function splitPlatformFee(gross: bigint, bps: bigint | number) {
-  if (typeof bps === "number" && !Number.isInteger(bps)) throw new Error("Fee must use whole basis points.");
+  if (typeof bps === "number" && !Number.isInteger(bps)) throw new InputValidationError("Fee must use whole basis points.");
   const rate = BigInt(bps);
-  if (gross < BigInt(0) || rate < BigInt(0) || rate > BigInt(1000)) throw new Error("Invalid sale amount or platform fee.");
+  if (gross < BigInt(0) || rate < BigInt(0) || rate > BigInt(1000)) throw new InputValidationError("Invalid sale amount or platform fee.");
   const platformFee = gross * rate / BigInt(10_000);
   return { gross, platformFee, net: gross - platformFee };
 }
@@ -140,7 +141,7 @@ export const artMarketAbi = parseAbi([
 // must never be used for these payable contract calls.
 export function usdcAmount(value: string, allowZero = false): bigint {
   if (!/^\d{1,7}(\.\d{1,6})?$/.test(value) || Number(value) > 1_000_000 || (!allowZero && Number(value) === 0)) {
-    throw new Error(`Enter ${allowZero ? "0 to" : "a positive amount up to"} 1,000,000 USDC, with at most six decimal places.`);
+    throw new InputValidationError(`Enter ${allowZero ? "0 to" : "a positive amount up to"} 1,000,000 USDC, with at most six decimal places.`);
   }
   return parseUnits(value, 18);
 }

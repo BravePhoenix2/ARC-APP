@@ -1,5 +1,6 @@
 import { isAddress, zeroAddress } from "viem";
 import { renderIngressRequired, renderOriginConfigurationIssues } from "./originProtection.ts";
+import { postgresConnectionConfiguration, prismaMigrationUrl } from "./databaseTls.ts";
 
 /** Static release checks without emitting secrets or contacting providers. */
 export function testnetConfigurationIssues(env: Readonly<Record<string, string | undefined>> = process.env): string[] {
@@ -10,6 +11,23 @@ export function testnetConfigurationIssues(env: Readonly<Record<string, string |
   if (env.ARTIQ_APP_ORIGIN && env.ARTIQ_APP_ORIGIN.replace(/\/$/, "") !== origin?.origin) issues.push("ARTIQ_APP_ORIGIN must match the public app origin.");
   if (env.NEXT_PUBLIC_ARC_CHAIN_ID !== "5042002") issues.push("The public Testnet release must use Arc Testnet chain 5042002.");
   if (!/^postgres(?:ql)?:\/\//.test(env.DATABASE_URL || "")) issues.push("Configure a managed PostgreSQL DATABASE_URL for the public release.");
+  for (const key of ["DATABASE_URL", "DIRECT_URL"] as const) {
+    if (!env[key]) { if (key === "DIRECT_URL") issues.push("Set DIRECT_URL to the session pooler or direct PostgreSQL migration connection."); continue; }
+    try {
+      const url = new URL(env[key]!);
+      if (url.searchParams.getAll("sslmode").length !== 1 || url.searchParams.get("sslmode") !== "verify-full") issues.push(`${key} must explicitly request sslmode=verify-full.`);
+      postgresConnectionConfiguration(env[key]!, env);
+      prismaMigrationUrl(env[key]!, env);
+      if (key === "DIRECT_URL" && url.hostname.endsWith(".pooler.supabase.com") && url.port === "6543") issues.push("DIRECT_URL must use the session pooler or direct endpoint, not transaction-pooling port 6543.");
+    } catch { issues.push(`${key} must use valid certificate-verified PostgreSQL TLS and a readable trusted CA.`); }
+  }
+  const privateValues = Object.entries(env).filter(([key, value]) => !key.startsWith("NEXT_PUBLIC_") && /SECRET|PASSWORD|TOKEN|PRIVATE_KEY|SERVICE_ROLE_KEY|API_KEY|DATABASE_URL|DIRECT_URL|SIGHTENGINE_API_USER/.test(key) && (value?.length || 0) >= 8).flatMap(([key, value]) => {
+    if (["DATABASE_URL", "DIRECT_URL"].includes(key)) {
+      try { return [value, decodeURIComponent(new URL(value!).password)]; } catch { return [value]; }
+    }
+    return [value];
+  });
+  if (Object.entries(env).some(([key, value]) => key.startsWith("NEXT_PUBLIC_") && Boolean(value) && (/SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE|REDIS_TOKEN|DATABASE_URL|DIRECT_URL|SIGHTENGINE_API/.test(key) || privateValues.includes(value) || value!.startsWith("sb_secret_")))) issues.push("Server credentials must never be assigned to NEXT_PUBLIC variables.");
   if (!env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()) issues.push("Configure the Privy app ID and allowed origins for the final domain.");
   if (!env.ARTIQ_ADMIN_EMAILS?.trim()) issues.push("Configure at least one verified reviewer email.");
   const render = renderIngressRequired(env);

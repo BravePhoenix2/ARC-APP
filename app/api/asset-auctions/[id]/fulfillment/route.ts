@@ -1,3 +1,4 @@
+import { clientFailure } from "@/lib/inputValidation";
 import { NextRequest, NextResponse } from "next/server";
 import { zeroAddress } from "viem";
 import { prisma } from "@/lib/prisma";
@@ -31,7 +32,7 @@ async function fulfillment(request: NextRequest, { params: routeParams }: Contex
     try {
       const body = await limitedJson(request, 8192);
       delivery = validateArtDelivery(body && typeof body === "object" && "delivery" in body ? body.delivery : null);
-    } catch (error) { return json({ error: error instanceof Error ? error.message : "Invalid delivery details." }, 400); }
+    } catch (error) { const failure = clientFailure(error, "Invalid delivery details."); return json({ error: failure.message }, failure.status); }
   }
   try {
     const state = await readVerifiedAssetAuction(auction);

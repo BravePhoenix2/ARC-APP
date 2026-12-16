@@ -1,3 +1,4 @@
+import { clientFailure } from "@/lib/inputValidation";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -38,7 +39,7 @@ async function handlePOST(request: NextRequest) {
   if (!protocol.isTestnet || !protocol.auctions) return json({ error: "The Arc Testnet auction house is not configured yet." }, 503);
   let details;
   try { details = validateAssetAuction(await limitedJson(request, 16_384)); }
-  catch (error) { return json({ error: error instanceof Error ? error.message : "Invalid auction details." }, 400); }
+  catch (error) { const failure = clientFailure(error, "Invalid auction details."); return json({ error: failure.message }, failure.status); }
   const cover = await prisma.uploadedImage.findUnique({ where: { id: details.imageUrl.slice("/api/uploads/".length) }, select: { ownerUserId: true, ownerWallet: true } });
   if (!cover || (cover.ownerUserId ? cover.ownerUserId !== session.userId : cover.ownerWallet?.toLowerCase() !== session.walletAddress.toLowerCase())) return json({ error: "The cover image must be an upload belonging to your account." }, 403);
   const now = new Date();

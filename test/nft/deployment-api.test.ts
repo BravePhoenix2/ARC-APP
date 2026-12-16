@@ -936,3 +936,16 @@ test("daily discovery returns published work only and never exposes identity or 
   }
   assert.equal(JSON.stringify(body).includes("private@example.com"), false);
 });
+
+
+test("mint-access returns a sanitized service error when the database fails", async (t) => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  const item = await nft();
+  const marker = "synthetic-private-database-credential-regression";
+  t.mock.method(db.item, "findFirst", async () => { throw new Error(`Database connection failed: ${marker}`); });
+  const response = await access.POST(request(`/api/items/${item.id}/mint-access`, { action: "freeze" }), { params: Promise.resolve({ id: item.id }) });
+  assert.equal(response.status, 503);
+  const body = await response.text();
+  assert.equal(body.includes(marker), false);
+  assert.match(body, /Could not update mint access/);
+});

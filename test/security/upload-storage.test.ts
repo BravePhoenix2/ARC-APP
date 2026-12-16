@@ -79,3 +79,16 @@ test("object cleanup deletes only the exact validated upload key", async () => {
   };
   await removeUploadObject(storageKey);
 });
+
+
+test("every storage provider rejects oversized, empty and unsupported artwork before any network request", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("Network must not run for invalid uploads"); };
+  for (const mode of ["database", "supabase"]) {
+    process.env.ARTIQ_UPLOAD_STORAGE = mode;
+    await assert.rejects(saveUploadBytes(new Uint8Array(4 * 1024 * 1024 + 1), "image/png"), UploadStorageError);
+    await assert.rejects(saveUploadBytes(new Uint8Array(), "image/png"), UploadStorageError);
+    await assert.rejects(saveUploadBytes(new Uint8Array([1]), "image/svg+xml"), UploadStorageError);
+  }
+  assert.equal(calls, 0);
+});

@@ -1,3 +1,4 @@
+import { InputValidationError } from "@/lib/inputValidation";
 import { formatUnits, keccak256, toHex } from "viem";
 import { usdcAmount } from "@/lib/protocol";
 
@@ -51,33 +52,33 @@ export function publicAssetAuction(auction: PublicAuction, isOwner?: boolean): A
 
 function text(input: Record<string, unknown>, key: string, minimum: number, maximum: number, label: string): string {
   const value = input[key];
-  if (typeof value !== "string" || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new Error(`${label} is invalid.`);
+  if (typeof value !== "string" || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) throw new InputValidationError(`${label} is invalid.`);
   const trimmed = value.trim();
-  if (trimmed.length < minimum || trimmed.length > maximum) throw new Error(`${label} must contain ${minimum} to ${maximum} characters.`);
+  if (trimmed.length < minimum || trimmed.length > maximum) throw new InputValidationError(`${label} must contain ${minimum} to ${maximum} characters.`);
   return trimmed;
 }
 
 export function validateAssetAuction(input: unknown, now = Date.now()) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Enter the asset's auction details.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new InputValidationError("Enter the asset's auction details.");
   const body = input as Record<string, unknown>;
-  if (body.kind !== "DIGITAL" && body.kind !== "PHYSICAL") throw new Error("Choose a digital or physical asset.");
+  if (body.kind !== "DIGITAL" && body.kind !== "PHYSICAL") throw new InputValidationError("Choose a digital or physical asset.");
   const kind: AssetAuctionKind = body.kind;
   const title = text(body, "title", 3, 120, "Title");
   const description = text(body, "description", 10, 4000, "Description");
   const deliveryTerms = text(body, "deliveryTerms", 10, 2000, "Delivery terms");
   const imageUrl = text(body, "imageUrl", 14, 150, "Cover image");
-  if (!/^\/api\/uploads\/[a-zA-Z0-9_-]{1,100}$/.test(imageUrl)) throw new Error("Upload your own cover image before creating the auction.");
-  if (typeof body.reservePrice !== "string") throw new Error("Enter a reserve price in USDC.");
+  if (!/^\/api\/uploads\/[a-zA-Z0-9_-]{1,100}$/.test(imageUrl)) throw new InputValidationError("Upload your own cover image before creating the auction.");
+  if (typeof body.reservePrice !== "string") throw new InputValidationError("Enter a reserve price in USDC.");
   const reservePrice = formatUnits(usdcAmount(body.reservePrice.trim()), 18);
-  if (typeof body.endsAt !== "string" || body.endsAt.length > 40 || !/^\d{4}-\d{2}-\d{2}T/.test(body.endsAt)) throw new Error("Choose a valid auction closing time.");
+  if (typeof body.endsAt !== "string" || body.endsAt.length > 40 || !/^\d{4}-\d{2}-\d{2}T/.test(body.endsAt)) throw new InputValidationError("Choose a valid auction closing time.");
   const endsAt = new Date(Math.floor(new Date(body.endsAt).getTime() / 1000) * 1000);
-  if (!Number.isFinite(endsAt.getTime()) || endsAt.getTime() < now + 60_000 || endsAt.getTime() > now + 30 * 24 * 60 * 60 * 1000) throw new Error("The auction must end between one minute and 30 days from now.");
+  if (!Number.isFinite(endsAt.getTime()) || endsAt.getTime() < now + 60_000 || endsAt.getTime() > now + 30 * 24 * 60 * 60 * 1000) throw new InputValidationError("The auction must end between one minute and 30 days from now.");
   let digitalDeliveryUrl: string | null = null;
   if (kind === "DIGITAL") {
     digitalDeliveryUrl = text(body, "digitalDeliveryUrl", 10, 2048, "Private download URL");
     let url: URL;
-    try { url = new URL(digitalDeliveryUrl); } catch { throw new Error("Enter a valid HTTPS download URL."); }
-    if (url.protocol !== "https:" || !url.hostname || url.username || url.password || /\s/.test(digitalDeliveryUrl)) throw new Error("Use an HTTPS download URL without login credentials.");
+    try { url = new URL(digitalDeliveryUrl); } catch { throw new InputValidationError("Enter a valid HTTPS download URL."); }
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password || /\s/.test(digitalDeliveryUrl)) throw new InputValidationError("Use an HTTPS download URL without login credentials.");
   }
   return { kind, title, description, imageUrl, deliveryTerms, reservePrice, endsAt, digitalDeliveryUrl };
 }

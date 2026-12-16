@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { maxStoredImageBytes } from "./imageLimits";
+import { maxImageBytes, maxStoredImageBytes } from "./imageLimits";
 
 type StoredUpload = { data: Uint8Array<ArrayBuffer>; storageKey: string | null };
 export class UploadStorageError extends Error {}
@@ -34,6 +34,9 @@ async function requirePrivateBucket(config: ReturnType<typeof supabaseStorageCon
 }
 
 export async function saveUploadBytes(data: Uint8Array, mimeType: string): Promise<StoredUpload> {
+  // Enforce the limit at the storage boundary too, before either provider can
+  // receive bytes, even if a future caller skips the multipart/image helpers.
+  if (!data.byteLength || data.byteLength > maxImageBytes || !["image/png", "image/jpeg", "image/webp"].includes(mimeType)) throw new UploadStorageError("Use a PNG, JPEG, or WebP image up to 4 MiB.");
   const mode = process.env.ARTIQ_UPLOAD_STORAGE ?? "database";
   if (mode === "database") return { data: new Uint8Array(data), storageKey: null };
   if (mode !== "supabase") throw new UploadStorageError("Choose a supported artwork storage provider.");

@@ -1,3 +1,4 @@
+import { clientFailure, InputValidationError } from "@/lib/inputValidation";
 import { NextRequest, NextResponse } from "next/server";
 import type { Hash } from "viem";
 import { prisma } from "@/lib/prisma";
@@ -25,9 +26,9 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
   let hash: Hash;
   try {
     const body = await limitedJson(request, 4096);
-    if (!body || typeof body !== "object" || Array.isArray(body) || !("txHash" in body) || typeof body.txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(body.txHash)) throw new Error("Provide a valid creation transaction hash.");
+    if (!body || typeof body !== "object" || Array.isArray(body) || !("txHash" in body) || typeof body.txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(body.txHash)) throw new InputValidationError("Provide a valid creation transaction hash.");
     hash = body.txHash.toLowerCase() as Hash;
-  } catch (error) { return json({ error: error instanceof Error ? error.message : "Invalid creation transaction." }, 400); }
+  } catch (error) { const failure = clientFailure(error, "Invalid creation transaction."); return json({ error: failure.message }, failure.status); }
   try {
     const auctionId = await verifiedAssetAuctionCreation(auction, hash);
     if (auction.auctionId && (auction.auctionId !== auctionId || auction.activationTxHash !== hash)) return json({ error: "A different on-chain auction is already linked to this asset." }, 409);

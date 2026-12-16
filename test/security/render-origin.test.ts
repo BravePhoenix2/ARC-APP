@@ -181,7 +181,7 @@ test("POST, Expect/continue and WebSocket upgrades cannot open an unauthenticate
 });
 
 test("Render readiness requires secure ingress, Privy, cron and AI; Redis remains optional for one free instance", () => {
-  const env = { ...environment, NEXT_PUBLIC_ARC_CHAIN_ID: "5042002", DATABASE_URL: "postgresql://runtime.invalid/db", NEXT_PUBLIC_PRIVY_APP_ID: "synthetic-app", ARTIQ_ADMIN_EMAILS: "reviewer@example.com", NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com", NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT: "0x1111111111111111111111111111111111111111", ARTIQ_AI_PIXEL_SCREENING: "true", SIGHTENGINE_API_USER: "synthetic", SIGHTENGINE_API_SECRET: "synthetic" };
+  const env = { ...environment, NEXT_PUBLIC_ARC_CHAIN_ID: "5042002", DATABASE_URL: "postgresql://runtime.invalid/db?sslmode=verify-full", DIRECT_URL: "postgresql://migration.invalid/db?sslmode=verify-full", NEXT_PUBLIC_PRIVY_APP_ID: "synthetic-app", ARTIQ_ADMIN_EMAILS: "reviewer@example.com", NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com", NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT: "0x1111111111111111111111111111111111111111", ARTIQ_AI_PIXEL_SCREENING: "true", SIGHTENGINE_API_USER: "synthetic", SIGHTENGINE_API_SECRET: "synthetic" };
   assert.deepEqual(testnetConfigurationIssues(env), []);
   for (const extra of [{ CRON_SECRET: "" }, { ARTIQ_ORIGIN_VERIFY_SECRET: "" }, { NEXT_PUBLIC_PRIVY_APP_ID: "" }, { ARTIQ_TRUSTED_PROXY: "cloudflare" }, { ARTIQ_AI_PIXEL_SCREENING: "false" }, { ARTIQ_LOCAL_BUILD: "true" }]) assert.ok(testnetConfigurationIssues({ ...env, ...extra }).length);
   assert.ok(testnetConfigurationIssues({ ...env, ARTIQ_SECURITY_REDIS_URL: "https://redis.invalid" }).length);

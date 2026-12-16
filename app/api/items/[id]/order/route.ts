@@ -1,3 +1,4 @@
+import { clientFailure } from "@/lib/inputValidation";
 import { protectAccount, withAbuseProtection } from "@/lib/abuseProtection";
 import { NextRequest, NextResponse } from "next/server";
 import { keccak256, parseEventLogs, toHex, type Hash } from "viem";
@@ -35,7 +36,7 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
     body = await limitedJson(request, 16_384);
     if (!body || typeof body !== "object" || Array.isArray(body) || !("txHash" in body) || typeof body.txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(body.txHash)) return json({ error: "Provide the confirmed purchase transaction hash." }, 400);
     delivery = validateArtDelivery("delivery" in body ? body.delivery : null);
-  } catch (error) { return json({ error: error instanceof Error ? error.message : "Invalid delivery details." }, 400); }
+  } catch (error) { const failure = clientFailure(error, "Invalid delivery details."); return json({ error: failure.message }, failure.status); }
   const item = await prisma.item.findUnique({ where: { id: params.id } });
   if (!item || item.itemType !== "WEB2_ART") return json({ error: "Artwork not found." }, 404);
   if (item.creatorId === session.userId) return json({ error: "You cannot purchase your own artwork." }, 403);

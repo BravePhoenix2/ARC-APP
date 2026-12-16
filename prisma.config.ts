@@ -5,6 +5,7 @@ import { config as loadEnv } from "dotenv";
 import { defineConfig } from "prisma/config";
 import { resolve } from "node:path";
 import { databaseConfiguration } from "./lib/databaseConfig";
+import { prismaMigrationUrl } from "./lib/databaseTls";
 
 // The rest of the project keeps secrets in .env.local (see hardhat.config.js) —
 // load it here too so DATABASE_URL only has to be set in one place.
@@ -17,7 +18,7 @@ const databaseUrl = database.cliUrl;
 // path so schema setup, seeding, and the app all open the same database.
 const datasourceUrl = databaseUrl.startsWith("file:")
   ? `file:${resolve(databaseUrl.slice(5))}`
-  : databaseUrl;
+  : prismaMigrationUrl(databaseUrl);
 
 export default defineConfig({
   schema: database.schema,

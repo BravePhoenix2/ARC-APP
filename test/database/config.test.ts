@@ -23,7 +23,7 @@ test("SQLite companion contains exactly the canonical production model definitio
 });
 
 test("public Testnet preflight rejects temporary origins and incomplete provider configuration", () => {
-  const env = { NEXT_PUBLIC_APP_URL: "https://articmarket.xyz", ARTIQ_APP_ORIGIN: "https://articmarket.xyz", NEXT_PUBLIC_ARC_CHAIN_ID: "5042002", DATABASE_URL: "postgresql://local/app", NEXT_PUBLIC_PRIVY_APP_ID: "test-app", ARTIQ_ADMIN_EMAILS: "reviewer@example.com", ARTIQ_TRUSTED_PROXY: "cloudflare", NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com", NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT: "0x1111111111111111111111111111111111111111" };
+  const env = { NEXT_PUBLIC_APP_URL: "https://articmarket.xyz", ARTIQ_APP_ORIGIN: "https://articmarket.xyz", NEXT_PUBLIC_ARC_CHAIN_ID: "5042002", DATABASE_URL: "postgresql://local/app?sslmode=verify-full", DIRECT_URL: "postgresql://local/app?sslmode=verify-full", NEXT_PUBLIC_PRIVY_APP_ID: "test-app", ARTIQ_ADMIN_EMAILS: "reviewer@example.com", ARTIQ_TRUSTED_PROXY: "cloudflare", NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com", NEXT_PUBLIC_PLATFORM_FEE_RECIPIENT: "0x1111111111111111111111111111111111111111" };
   assert.deepEqual(testnetConfigurationIssues(env), []);
   assert.ok(testnetConfigurationIssues({ ...env, NEXT_PUBLIC_APP_URL: "https://preview.trycloudflare.com" }).some((issue) => issue.includes("permanent")));
   assert.ok(testnetConfigurationIssues({ ...env, DATABASE_URL: "file:./prisma/dev.db" }).some((issue) => issue.includes("PostgreSQL")));

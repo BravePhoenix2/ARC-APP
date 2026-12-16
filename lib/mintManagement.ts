@@ -4,6 +4,7 @@ import { deploymentClient } from "@/lib/deploymentVerification";
 import { protocol } from "@/lib/protocol";
 import type { Item } from "@/lib/generated/prisma/client";
 import type { PendingMintAllowlist } from "@/lib/mintAccess";
+import { InputValidationError } from "@/lib/inputValidation";
 
 const managementAbi = parseAbi([
   "function supportsMintManagement() pure returns (bool)",
@@ -21,9 +22,7 @@ const managementAbi = parseAbi([
   "event MintingClosed()",
 ]);
 
-export class MintManagementError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
-}
+export class MintManagementError extends InputValidationError {}
 
 /** Every read uses one block and the collection's original verified factory. */
 export async function managedCollectionState(item: Item, wallet: string) {

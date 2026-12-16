@@ -1,0 +1,958 @@
+[
+  {
+    "name": "AppConnectEmailRequest",
+    "input": {
+      "email": "fixture@example.invalid"
+    },
+    "output": {
+      "email": "fixture@example.invalid"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppConnectOtpRequest",
+    "input": {
+      "otp": "fixture"
+    },
+    "output": {
+      "otp": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppConnectSocialRequest",
+    "input": {
+      "uri": "fixture"
+    },
+    "output": {
+      "uri": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppGetSocialRedirectUriRequest",
+    "input": {
+      "provider": "google"
+    },
+    "output": {
+      "provider": "google"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppGetUserRequest",
+    "input": {},
+    "output": {},
+    "rejectsNull": true
+  },
+  {
+    "name": "AppSetPreferredAccountRequest",
+    "input": {
+      "type": "fixture"
+    },
+    "output": {
+      "type": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppSwitchNetworkRequest",
+    "input": {
+      "chainId": "fixture"
+    },
+    "output": {
+      "chainId": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppSyncDappDataRequest",
+    "input": {
+      "projectId": "fixture"
+    },
+    "output": {
+      "projectId": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppSyncThemeRequest",
+    "input": {},
+    "output": {},
+    "rejectsNull": true
+  },
+  {
+    "name": "AppUpdateEmailPrimaryOtpRequest",
+    "input": {
+      "otp": "fixture"
+    },
+    "output": {
+      "otp": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppUpdateEmailRequest",
+    "input": {
+      "email": "fixture@example.invalid"
+    },
+    "output": {
+      "email": "fixture@example.invalid"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "AppUpdateEmailSecondaryOtpRequest",
+    "input": {
+      "otp": "fixture"
+    },
+    "output": {
+      "otp": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "EventSchema",
+    "input": {},
+    "output": {},
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameConnectEmailResponse",
+    "input": {
+      "action": "VERIFY_DEVICE"
+    },
+    "output": {
+      "action": "VERIFY_DEVICE"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameConnectFarcasterResponse",
+    "input": {
+      "userName": "fixture"
+    },
+    "output": {
+      "userName": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameConnectSocialResponse",
+    "input": {
+      "email": null,
+      "address": "fixture",
+      "chainId": "fixture",
+      "userName": null
+    },
+    "output": {
+      "email": null,
+      "address": "fixture",
+      "chainId": "fixture",
+      "userName": null
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameGetChainIdResponse",
+    "input": {
+      "chainId": "fixture"
+    },
+    "output": {
+      "chainId": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameGetFarcasterUriResponse",
+    "input": {
+      "url": "fixture"
+    },
+    "output": {
+      "url": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameGetSmartAccountEnabledNetworksResponse",
+    "input": {
+      "smartAccountEnabledNetworks": []
+    },
+    "output": {
+      "smartAccountEnabledNetworks": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameGetSocialRedirectUriResponse",
+    "input": {
+      "uri": "fixture"
+    },
+    "output": {
+      "uri": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameGetUserResponse",
+    "input": {
+      "email": null,
+      "address": "fixture",
+      "chainId": "fixture"
+    },
+    "output": {
+      "email": null,
+      "address": "fixture",
+      "chainId": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameInitSmartAccountResponse",
+    "input": {
+      "address": "fixture",
+      "isDeployed": true
+    },
+    "output": {
+      "address": "fixture",
+      "isDeployed": true
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameIsConnectedResponse",
+    "input": {
+      "isConnected": true
+    },
+    "output": {
+      "isConnected": true
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameReadyResponse",
+    "input": {},
+    "output": {},
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameSession",
+    "input": {
+      "token": "fixture"
+    },
+    "output": {
+      "token": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameSetPreferredAccountResponse",
+    "input": {
+      "type": "fixture",
+      "address": "fixture"
+    },
+    "output": {
+      "type": "fixture",
+      "address": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameSwitchNetworkResponse",
+    "input": {
+      "chainId": "fixture"
+    },
+    "output": {
+      "chainId": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameUpdateEmailResponse",
+    "input": {
+      "action": "VERIFY_PRIMARY_OTP"
+    },
+    "output": {
+      "action": "VERIFY_PRIMARY_OTP"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "FrameUpdateEmailSecondaryOtpResponse",
+    "input": {
+      "newEmail": "fixture@example.invalid"
+    },
+    "output": {
+      "newEmail": "fixture@example.invalid"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "GetTransactionByHashResponse",
+    "input": {
+      "accessList": [],
+      "blockHash": null,
+      "blockNumber": null,
+      "chainId": "fixture",
+      "from": "fixture",
+      "gas": "fixture",
+      "hash": "fixture",
+      "input": null,
+      "maxFeePerGas": "fixture",
+      "maxPriorityFeePerGas": "fixture",
+      "nonce": "fixture",
+      "r": "fixture",
+      "s": "fixture",
+      "to": "fixture",
+      "transactionIndex": null,
+      "type": "fixture",
+      "v": "fixture",
+      "value": "fixture"
+    },
+    "output": {
+      "accessList": [],
+      "blockHash": null,
+      "blockNumber": null,
+      "chainId": "fixture",
+      "from": "fixture",
+      "gas": "fixture",
+      "hash": "fixture",
+      "input": null,
+      "maxFeePerGas": "fixture",
+      "maxPriorityFeePerGas": "fixture",
+      "nonce": "fixture",
+      "r": "fixture",
+      "s": "fixture",
+      "to": "fixture",
+      "transactionIndex": null,
+      "type": "fixture",
+      "v": "fixture",
+      "value": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RcpEthGetBlockTransactionCountByHash",
+    "input": {
+      "method": "eth_getBlockTransactionCountByHash",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBlockTransactionCountByHash",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RcpEthGetBlockTransactionCountByNumber",
+    "input": {
+      "method": "eth_getBlockTransactionCountByNumber",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBlockTransactionCountByNumber",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthAccountsRequest",
+    "input": {
+      "method": "eth_accounts"
+    },
+    "output": {
+      "method": "eth_accounts"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthBlockNumber",
+    "input": {
+      "method": "eth_blockNumber"
+    },
+    "output": {
+      "method": "eth_blockNumber"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthCall",
+    "input": {
+      "method": "eth_call",
+      "params": []
+    },
+    "output": {
+      "method": "eth_call",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthChainId",
+    "input": {
+      "method": "eth_chainId"
+    },
+    "output": {
+      "method": "eth_chainId"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthEstimateGas",
+    "input": {
+      "method": "eth_estimateGas",
+      "params": []
+    },
+    "output": {
+      "method": "eth_estimateGas",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthFeeHistory",
+    "input": {
+      "method": "eth_feeHistory",
+      "params": []
+    },
+    "output": {
+      "method": "eth_feeHistory",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGasPrice",
+    "input": {
+      "method": "eth_gasPrice"
+    },
+    "output": {
+      "method": "eth_gasPrice"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetAccount",
+    "input": {
+      "method": "eth_getAccount",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getAccount",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetBalance",
+    "input": {
+      "method": "eth_getBalance",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBalance",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetBlockByNumber",
+    "input": {
+      "method": "eth_getBlockByNumber",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBlockByNumber",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetBlockReceipts",
+    "input": {
+      "method": "eth_getBlockReceipts",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBlockReceipts",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetBlockyByHash",
+    "input": {
+      "method": "eth_getBlockByHash",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getBlockByHash",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetCode",
+    "input": {
+      "method": "eth_getCode",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getCode",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetFilter",
+    "input": {
+      "method": "eth_getFilterChanges",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getFilterChanges",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetFilterLogs",
+    "input": {
+      "method": "eth_getFilterLogs",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getFilterLogs",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetLogs",
+    "input": {
+      "method": "eth_getLogs",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getLogs",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetProof",
+    "input": {
+      "method": "eth_getProof",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getProof",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetStorageAt",
+    "input": {
+      "method": "eth_getStorageAt",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getStorageAt",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetTransactionByBlockHashAndIndex",
+    "input": {
+      "method": "eth_getTransactionByBlockHashAndIndex",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getTransactionByBlockHashAndIndex",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetTransactionByBlockNumberAndIndex",
+    "input": {
+      "method": "eth_getTransactionByBlockNumberAndIndex",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getTransactionByBlockNumberAndIndex",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetTransactionByHash",
+    "input": {
+      "method": "eth_getTransactionByHash",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getTransactionByHash",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetTransactionCount",
+    "input": {
+      "method": "eth_getTransactionCount",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getTransactionCount",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetTransactionReceipt",
+    "input": {
+      "method": "eth_getTransactionReceipt",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getTransactionReceipt",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetUncleCountByBlockHash",
+    "input": {
+      "method": "eth_getUncleCountByBlockHash",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getUncleCountByBlockHash",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthGetUncleCountByBlockNumber",
+    "input": {
+      "method": "eth_getUncleCountByBlockNumber",
+      "params": []
+    },
+    "output": {
+      "method": "eth_getUncleCountByBlockNumber",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthMaxPriorityFeePerGas",
+    "input": {
+      "method": "eth_maxPriorityFeePerGas"
+    },
+    "output": {
+      "method": "eth_maxPriorityFeePerGas"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthNewBlockFilter",
+    "input": {
+      "method": "eth_newBlockFilter"
+    },
+    "output": {
+      "method": "eth_newBlockFilter"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthNewFilter",
+    "input": {
+      "method": "eth_newFilter",
+      "params": []
+    },
+    "output": {
+      "method": "eth_newFilter",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthNewPendingTransactionFilter",
+    "input": {
+      "method": "eth_newPendingTransactionFilter"
+    },
+    "output": {
+      "method": "eth_newPendingTransactionFilter"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthSendRawTransaction",
+    "input": {
+      "method": "eth_sendRawTransaction",
+      "params": []
+    },
+    "output": {
+      "method": "eth_sendRawTransaction",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthSendTransactionRequest",
+    "input": {
+      "method": "eth_sendTransaction",
+      "params": []
+    },
+    "output": {
+      "method": "eth_sendTransaction",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthSignTypedDataV4",
+    "input": {
+      "method": "eth_signTypedData_v4",
+      "params": []
+    },
+    "output": {
+      "method": "eth_signTypedData_v4",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcEthSyncing",
+    "input": {
+      "method": "eth_syncing",
+      "params": []
+    },
+    "output": {
+      "method": "eth_syncing",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcPersonalSignRequest",
+    "input": {
+      "method": "personal_sign",
+      "params": []
+    },
+    "output": {
+      "method": "personal_sign",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcResponse",
+    "input": "fixture",
+    "output": "fixture",
+    "rejectsNull": false
+  },
+  {
+    "name": "RpcSolanaSignAllTransactionsRequest",
+    "input": {
+      "method": "solana_signAllTransactions",
+      "params": {
+        "transactions": []
+      }
+    },
+    "output": {
+      "method": "solana_signAllTransactions",
+      "params": {
+        "transactions": []
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcSolanaSignAndSendTransactionRequest",
+    "input": {
+      "method": "solana_signAndSendTransaction",
+      "params": {
+        "transaction": "fixture"
+      }
+    },
+    "output": {
+      "method": "solana_signAndSendTransaction",
+      "params": {
+        "transaction": "fixture"
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcSolanaSignMessageRequest",
+    "input": {
+      "method": "solana_signMessage",
+      "params": {
+        "message": "fixture",
+        "pubkey": "fixture"
+      }
+    },
+    "output": {
+      "method": "solana_signMessage",
+      "params": {
+        "message": "fixture",
+        "pubkey": "fixture"
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcSolanaSignTransactionRequest",
+    "input": {
+      "method": "solana_signTransaction",
+      "params": {
+        "transaction": "fixture"
+      }
+    },
+    "output": {
+      "method": "solana_signTransaction",
+      "params": {
+        "transaction": "fixture"
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "RpcUnistallFilter",
+    "input": {
+      "method": "eth_uninstallFilter",
+      "params": []
+    },
+    "output": {
+      "method": "eth_uninstallFilter",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "SIWXMessage",
+    "input": {
+      "accountAddress": "fixture",
+      "chainId": "fixture",
+      "domain": "fixture",
+      "uri": "fixture",
+      "version": "fixture",
+      "nonce": "fixture"
+    },
+    "output": {
+      "accountAddress": "fixture",
+      "chainId": "fixture",
+      "domain": "fixture",
+      "uri": "fixture",
+      "version": "fixture",
+      "nonce": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "W3mFrameSchema.appEvent",
+    "input": {
+      "type": "@w3m-app/SWITCH_NETWORK",
+      "payload": {
+        "chainId": "fixture"
+      }
+    },
+    "output": {
+      "type": "@w3m-app/SWITCH_NETWORK",
+      "payload": {
+        "chainId": "fixture"
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "W3mFrameSchema.frameEvent",
+    "input": {
+      "type": "@w3m-frame/SWITCH_NETWORK_ERROR",
+      "payload": {
+        "message": "fixture"
+      }
+    },
+    "output": {
+      "type": "@w3m-frame/SWITCH_NETWORK_ERROR",
+      "payload": {
+        "message": "fixture"
+      }
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletGetAssetsRequest",
+    "input": {
+      "method": "wallet_getAssets",
+      "params": "fixture"
+    },
+    "output": {
+      "method": "wallet_getAssets",
+      "params": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletGetCallsReceiptRequest",
+    "input": {
+      "method": "wallet_getCallsStatus",
+      "params": []
+    },
+    "output": {
+      "method": "wallet_getCallsStatus",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletGetCapabilitiesRequest",
+    "input": {
+      "method": "wallet_getCapabilities"
+    },
+    "output": {
+      "method": "wallet_getCapabilities"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletGrantPermissionsRequest",
+    "input": {
+      "method": "wallet_grantPermissions",
+      "params": []
+    },
+    "output": {
+      "method": "wallet_grantPermissions",
+      "params": []
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletRevokePermissionsRequest",
+    "input": {
+      "method": "wallet_revokePermissions",
+      "params": "fixture"
+    },
+    "output": {
+      "method": "wallet_revokePermissions",
+      "params": "fixture"
+    },
+    "rejectsNull": true
+  },
+  {
+    "name": "WalletSendCallsRequest",
+    "input": {
+      "method": "wallet_sendCalls",
+      "params": []
+    },
+    "output": {
+      "method": "wallet_sendCalls",
+      "params": []
+    },
+    "rejectsNull": true
+  }
+]

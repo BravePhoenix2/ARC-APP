@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import pg from "pg";
 import { config } from "dotenv";
 import { sqliteMigrationRows } from "./sqlite-migration-rows.mjs";
+import { postgresConnectionConfiguration } from "../lib/databaseTls.ts";
 
 config({ path: ".env.local", quiet: true });
 const apply = process.argv.includes("--apply");
@@ -20,7 +21,7 @@ catch { throw new Error("The target PostgreSQL connection string is invalid; che
 const namespace = url.searchParams.get("schema") || "public";
 if (!/^[a-z_][a-z0-9_]*$/.test(namespace)) throw new Error("Invalid target schema identifier; use lowercase.");
 url.searchParams.delete("schema");
-const target = new pg.Client({ connectionString: url.href, connectionTimeoutMillis: 5000, statement_timeout: 30_000 });
+const target = new pg.Client({ ...postgresConnectionConfiguration(url.href), connectionTimeoutMillis: 5000, statement_timeout: 30_000 });
 const schema = readFileSync(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
 const enumTypes = new Set(Array.from(schema.matchAll(/^enum (\w+) \{/gm), (match) => match[1]));
 const scalarTypes = new Set(["String", "Int", "BigInt", "Float", "Decimal", "Boolean", "DateTime", "Json", "Bytes", ...enumTypes]);

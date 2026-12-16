@@ -83,7 +83,8 @@ async function handlePOST(request: NextRequest) {
     });
     return NextResponse.json({ submission }, { status: 201, headers: privateHeaders });
   } catch (error) {
-    if (error instanceof SubmissionValidationError || error instanceof SyntaxError) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof SubmissionValidationError) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Send valid application JSON and try again." }, { status: 400 });
     if (error instanceof Error && error.message === "BODY_TOO_LARGE") return NextResponse.json({ error: "Application is too large." }, { status: 413 });
     if (error instanceof Error && error.message === "PENDING_LIMIT") return NextResponse.json({ error: "You already have 20 applications awaiting review." }, { status: 429 });
     console.error("Application submission failed", error);
