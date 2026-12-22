@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { NextRequest } from "next/server";
-import { parseUnits, type Address, type Hash } from "viem";
+import { parseUnits, toHex, type Address, type Hash } from "viem";
 
 // Disposable database, synthetic sessions and local RPC fixtures only.
 const directory = mkdtempSync(join(tmpdir(), "artiq-direct-creation-fee-"));
@@ -151,6 +151,18 @@ test("one payment cannot be replayed for another collection and the data tag bin
   assert.equal(reads, readCount);
   const unrelated = fixture(first.id);
   assert.equal((await route.POST(request(second.id, { txHash: unrelated }), context(second.id))).status, 400);
+  assert.equal(await db.collectionCreationPayment.count(), 1);
+});
+
+test("the Artic rename preserves recovery of earlier collection-bound creation payments", async () => {
+  const collection = await item();
+  const oldData = toHex(`Artiq collection creation fee v1\nChain: 5042002\nCollection: ${collection.id}`);
+  assert.notEqual(paymentData(collection.id), oldData);
+  const hash = fixture(collection.id, { input: oldData });
+  assert.equal((await route.POST(request(collection.id, { txHash: hash }), context(collection.id))).status, 200);
+  const different = await item();
+  const unrelated = fixture(different.id, { input: oldData });
+  assert.equal((await route.POST(request(different.id, { txHash: unrelated }), context(different.id))).status, 400);
   assert.equal(await db.collectionCreationPayment.count(), 1);
 });
 

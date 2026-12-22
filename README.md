@@ -57,6 +57,27 @@ npm run dev
 ```
 
 Open http://localhost:3000. `db:setup` creates and seeds the local database.
+The seed adds 20 illustrated showcase entries (12 art listings and eight NFT
+collection concepts), four sample curator profiles, and collection image galleries.
+Images are credited public-domain works from the Art Institute of Chicago and
+the Cleveland Museum of Art, served from verified museum/Wikimedia image URLs;
+showcase prices are illustrative and checkout/minting remain unavailable.
+Run `npm run db:seed` to refresh these samples in an existing database. The seed
+updates only reserved sample IDs and preserves connected, paid, and submitted works.
+It does not create trades, sign-ins, or leaderboard points.
+
+To populate the hosted catalog using the private Render environment file:
+
+```sh
+node --env-file=.env.render.local node_modules/prisma/build/index.js generate
+node --env-file=.env.render.local node_modules/prisma/build/index.js db seed
+npm run db:generate # Restore the client for the local database
+```
+
+The hosted catalog reads these entries directly from PostgreSQL; no frontend
+redeploy is needed. Catalog cards refresh within their normal cache window,
+Daily Muse refreshes within a minute, and trending drops refresh hourly.
+
 For an existing local database, take a backup and use `npm run db:generate`
 and `npm run db:push` instead. Hosted PostgreSQL uses checked-in migrations;
 follow the [deployment guide](docs/TESTNET-DEPLOYMENT.md).

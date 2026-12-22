@@ -97,7 +97,7 @@ function ItemCard({ item }: { item: MarketplaceItem }) {
       <div className="space-y-2 p-4">
         {isNft && <span className="inline-block rounded-full border border-[var(--border-soft)] px-2 py-1 text-[9px] font-semibold">{NFT_KIND_INFO[item.nftKind || "COLLECTIBLE"].label}{item.nftKind === "SOULBOUND" ? " · Non-transferable" : ""}</span>}
         {isNft && (item.creationMethod === "AI_GENERATED" || item.creationMethod === "AI_ASSISTED") && <span className="inline-block rounded-full bg-[#b55fbe]/10 px-2 py-1 text-[9px] font-semibold text-[var(--muted-text)]">{item.creationMethod === "AI_GENERATED" ? "AI-generated NFT" : "AI-assisted NFT"}</span>}
-        <p className="truncate text-[10px] font-medium tracking-wide text-[var(--faint-text)]">{item.creator.username || (item.creator.walletAddress ? `${item.creator.walletAddress.slice(0, 6)}…${item.creator.walletAddress.slice(-4)}` : "Artiq creator")}</p>
+        <p className="truncate text-[10px] font-medium tracking-wide text-[var(--faint-text)]">{item.creator.username || (item.creator.walletAddress ? `${item.creator.walletAddress.slice(0, 6)}…${item.creator.walletAddress.slice(-4)}` : "Artic creator")}</p>
         <p className="text-sm font-semibold text-[var(--page-text)]">{item.title}</p>
         <p className="text-xs text-[var(--faint-text)]">
           {isNft
@@ -231,12 +231,12 @@ function MarketplaceShell() {
             <ConnectWalletButton />
           </div>
         </div>
-        <nav aria-label="Explore Artiq" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 border-t border-[var(--border-soft)] px-5 py-3 text-[11px] font-semibold"><Link href="/nfts">NFT collections</Link><Link href="/nfts/create">Creator studio</Link><Link href="/auctions">Auctions</Link><Link href="/leaderboard">Leaderboard</Link><Link href="/watchlist">Watchlist</Link><Link href="/apply?type=WEB2_ART">Submit to ART BAZZAR</Link></nav>
+        <nav aria-label="Explore Artic" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 border-t border-[var(--border-soft)] px-5 py-3 text-[11px] font-semibold"><Link href="/nfts">NFT collections</Link><Link href="/nfts/create">Creator studio</Link><Link href="/auctions">Auctions</Link><Link href="/leaderboard">Leaderboard</Link><Link href="/watchlist">Watchlist</Link><Link href="/apply?type=WEB2_ART">Submit to ART BAZZAR</Link></nav>
       </header>
 
       {arcChain.testnet && <div className="border-b border-[var(--border-soft)] bg-[#b55fbe]/10 px-6 py-2 text-center text-xs leading-5 text-[var(--muted-text)]">Arc Testnet pilot · Test USDC only, no real money. <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">Get test USDC ↗</a></div>}
       <section className="market-intro relative px-6 py-10 sm:px-10 lg:px-16 xl:px-20">
-        <p className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-[var(--muted-text)]"><span className="h-1.5 w-1.5 rounded-full bg-[#EF476F]" /> The Artiq collection</p>
+        <p className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-[var(--muted-text)]"><span className="h-1.5 w-1.5 rounded-full bg-[#EF476F]" /> The Artic collection</p>
         <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-5xl">{mode === "nft" ? <>Art without <span className="hero-word">limits.</span></> : <>Made by hand. <span className="hero-word">Collected by you.</span></>}</h1>
         <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--muted-text)]">{mode === "nft" ? "Discover digital expressions, fresh perspectives, and your next collectible." : "Explore original pieces, tactile textures, and art that lives beyond the screen."}</p>
         <Link href={mode === "nft" ? "/nfts/create" : "/apply?type=WEB2_ART"} className="gallery-button mt-5 inline-flex items-center px-5 py-3 text-sm font-semibold text-white">Submit your {mode === "nft" ? "NFT collection" : "art"} <span aria-hidden="true">↗</span></Link>

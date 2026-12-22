@@ -136,7 +136,7 @@ export default function Home() {
           <div className="art-caption">
             <span className="art-caption-icon" aria-hidden="true">✳</span>
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[var(--faint-text)]">The Artiq perspective</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[var(--faint-text)]">The Artic perspective</p>
               <p className="mt-1 text-sm font-semibold text-[var(--page-text)]">A space for the extraordinary.</p>
             </div>
           </div>

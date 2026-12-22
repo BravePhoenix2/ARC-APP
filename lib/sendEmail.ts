@@ -41,11 +41,11 @@ export async function sendSignInEmail({ email, code, origin }: SignInEmail): Pro
   });
   try {
     await transporter.sendMail({
-      from: { name: "Artiq", address: configuration.user },
+      from: { name: "Artic", address: configuration.user },
       to: { address: email, name: "" },
-      subject: "Your Artiq sign-in code",
-      text: `Your Artiq sign-in code is ${code}.\n\nThis code expires in 10 minutes and can be used once at ${origin}.\n\nNever share this code. If you did not request it, you can ignore this email.`,
-      html: `<p>Your Artiq sign-in code is:</p><p style="font-size:32px;font-weight:700;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes and can be used once at ${escapeHtml(origin)}.</p><p>Never share this code. If you did not request it, you can ignore this email.</p>`,
+      subject: "Your Artic sign-in code",
+      text: `Your Artic sign-in code is ${code}.\n\nThis code expires in 10 minutes and can be used once at ${origin}.\n\nNever share this code. If you did not request it, you can ignore this email.`,
+      html: `<p>Your Artic sign-in code is:</p><p style="font-size:32px;font-weight:700;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes and can be used once at ${escapeHtml(origin)}.</p><p>Never share this code. If you did not request it, you can ignore this email.</p>`,
     });
   } finally {
     transporter.close();

@@ -69,7 +69,7 @@ export default function CollectionDetail({ id }: { id: string }) {
   const chain = useQuery({ queryKey: ["collection-state", contract, tx.address, registry, mintPlan?.root], enabled: !!contract && !!tx.client && !!registry && protocol.isTestnet, refetchInterval: 12_000, queryFn: async () => {
     const client = tx.client!;
     const creator = await client.readContract({ address: registry!, abi: factoryAbi, functionName: "collectionCreator", args: [contract!] });
-    if (creator === zeroAddress) throw new Error("This collection was not deployed through the configured Artiq studio factory. In-app minting is unavailable.");
+    if (creator === zeroAddress) throw new Error("This collection was not deployed through the configured Artic studio factory. In-app minting is unavailable.");
     const [price, start, supply, count, max, minted, owner, proceeds, mintSurcharge, managed] = await Promise.all([
       client.readContract({ address: contract!, abi: collectionAbi, functionName: "mintPrice" }), client.readContract({ address: contract!, abi: collectionAbi, functionName: "mintStartTime" }),
       client.readContract({ address: contract!, abi: collectionAbi, functionName: "maxSupply" }), client.readContract({ address: contract!, abi: collectionAbi, functionName: "totalMinted" }),
@@ -127,15 +127,15 @@ export default function CollectionDetail({ id }: { id: string }) {
       if (!creationPayment.paid || creationPayment.isError) throw new Error("Pay and verify the 5 test USDC creation fee before creating your collection.");
       if ((item.imageCount ?? 1) > 1) {
         const supported = await tx.client?.readContract({ address: protocol.factory, abi: factoryAbi, functionName: "supportsImageSeries" }).catch(() => false);
-        if (!supported) throw new Error("Image-series deployment is temporarily unavailable. Please contact the Artiq team for help with your collection.");
+        if (!supported) throw new Error("Image-series deployment is temporarily unavailable. Please contact the Artic team for help with your collection.");
       }
       if (!access.data || access.isError || access.isFetching) throw new Error("Wait for mint access settings to finish loading.");
       if (mintPlan && (!mintPlan.root || !mintPlan.frozenAt)) throw new Error("Lock the allowlist before deploying this collection.");
-      if (mintPlan && !await tx.client?.readContract({ address: protocol.factory, abi: factoryAbi, functionName: "supportsMintPhases" }).catch(() => false)) throw new Error("Allowlist deployment is temporarily unavailable. Please contact the Artiq team for help with your collection.");
-      if (mintPlan && factoryManagement.data !== true) throw new Error("These whitelist phases need the updated mint controls. Please contact the Artiq team before creating this collection.");
+      if (mintPlan && !await tx.client?.readContract({ address: protocol.factory, abi: factoryAbi, functionName: "supportsMintPhases" }).catch(() => false)) throw new Error("Allowlist deployment is temporarily unavailable. Please contact the Artic team for help with your collection.");
+      if (mintPlan && factoryManagement.data !== true) throw new Error("These whitelist phases need the updated mint controls. Please contact the Artic team before creating this collection.");
       const uri = itemQuery.data?.metadataUrl;
       if (!uri) throw new Error("Collection metadata is temporarily unavailable. Please try again later.");
-      const args = [item.title, item.symbol || "ARTIQ", uri, usdcAmount(String(item.mintPriceUsdc ?? 0), true), BigInt(mintPlan ? Math.floor(Date.parse(mintPlan.config.ultimateStart) / 1000) : item.mintStartTime ? Math.floor(new Date(item.mintStartTime).getTime() / 1000) : 0), BigInt(item.maxSupply || 1), BigInt(item.maxPerWallet || item.maxSupply || 1), BigInt(item.royaltyBps || 0)] as const;
+      const args = [item.title, item.symbol || "ARTIC", uri, usdcAmount(String(item.mintPriceUsdc ?? 0), true), BigInt(mintPlan ? Math.floor(Date.parse(mintPlan.config.ultimateStart) / 1000) : item.mintStartTime ? Math.floor(new Date(item.mintStartTime).getTime() / 1000) : 0), BigInt(item.maxSupply || 1), BigInt(item.maxPerWallet || item.maxSupply || 1), BigInt(item.royaltyBps || 0)] as const;
       let hash: Hash;
       if (mintPlan?.root) {
         const config = onchainMintConfig(id, mintPlan.root, mintPlan.config);

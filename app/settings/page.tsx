@@ -53,7 +53,7 @@ export default function SettingsPage() {
       <Atmosphere />
       <header className="gallery-nav border-b border-[var(--border-soft)] px-6 py-5 sm:px-10">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <Link href="/" aria-label="Artiq home"><ArticLogo className="text-2xl" /></Link>
+          <Link href="/" aria-label="Artic home"><ArticLogo className="text-2xl" /></Link>
           <Link href="/marketplace" className="flex items-center gap-2 text-sm font-semibold"><ArrowLeft size={16} /> Marketplace</Link>
         </div>
       </header>
@@ -65,7 +65,7 @@ export default function SettingsPage() {
 
         <div className="mt-6 grid gap-6">
           <section className={panel} aria-labelledby="account-heading">
-            <h2 id="account-heading" className="text-lg">Your Artiq account</h2>
+            <h2 id="account-heading" className="text-lg">Your Artic account</h2>
             <p className="mt-2 break-all text-sm text-[var(--muted-text)]">{account.user ? account.user.email || account.user.walletAddress || "Signed in" : "One sign-in for your art, collections, and connected wallets."}</p>
             <div className="mt-5 flex"><ConnectWalletButton /></div>
           </section>
@@ -115,7 +115,7 @@ export default function SettingsPage() {
               </>
             ) : (
               <>
-                <p className="mt-3 text-sm text-[var(--muted-text)]">Sign in to use your Artiq wallet or link an existing wallet and see its USDC balance.</p>
+                <p className="mt-3 text-sm text-[var(--muted-text)]">Sign in to use your Artic wallet or link an existing wallet and see its USDC balance.</p>
                 <div className="mt-5"><ConnectWalletButton /></div>
               </>
             )}

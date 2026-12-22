@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useAccount } from "wagmi";
 import { usePrivySession } from "@/hooks/usePrivySession";
 
-/** Server-verified identity and headers shared by private Artiq requests. */
+/** Server-verified identity and headers shared by private Artic requests. */
 export function useArtiqAccount() {
   const session = usePrivySession();
   const { address, isConnected } = useAccount();

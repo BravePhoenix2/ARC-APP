@@ -102,7 +102,7 @@ async function mine(login: Login) {
   return (await response.json()).tester;
 }
 function proofMessage(userId: string, txHash: Hash) {
-  return `Artiq tester activity\nAccount: ${userId}\nChain: ${chainId}\nTransaction: ${txHash.toLowerCase()}`;
+  return `Artic tester activity\nAccount: ${userId}\nChain: ${chainId}\nTransaction: ${txHash.toLowerCase()}`;
 }
 
 type ChainKind = "DEPLOY_COLLECTION" | "MINT_NFT" | "BUY_ART" | "PLACE_BID" | "JOIN_REWARD" | "CLAIM_REWARD";
@@ -450,6 +450,20 @@ test("email accounts must prove transaction-wallet ownership with an account-bou
   assert.equal((await response.json()).recorded, true);
   assert.equal((await mine(login)).points, 50);
   assert.equal((await db.user.findUniqueOrThrow({ where: { id: login.userId } })).walletAddress, null, "a proof does not silently merge or modify account identities");
+});
+
+test("pre-rename tester proofs retain the same account and transaction binding", async () => {
+  const login = await emailLogin();
+  const txHash = activityReceipt("BUY_ART");
+  const legacy = (id: string, hash: Hash) => proofMessage(id, hash).replace(/^Artic /, "Artiq ");
+  for (const message of [legacy("different-account", txHash), legacy(login.userId, hash())]) {
+    const walletSignature = await account.signMessage({ message });
+    assert.equal((await activityRoute.POST(request("/api/tester/activity", { txHash, walletSignature }, login))).status, 403);
+  }
+  const walletSignature = await account.signMessage({ message: legacy(login.userId, txHash) });
+  const response = await activityRoute.POST(request("/api/tester/activity", { txHash, walletSignature }, login));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).recorded, true);
 });
 
 test("one chain transaction can be credited only once even across different signed accounts", async () => {

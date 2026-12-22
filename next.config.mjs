@@ -30,7 +30,7 @@ const nextConfig = {
       "wagmi/connectors$": require.resolve("wagmi/connectors/injected"),
     };
     // Privy loads these optional adapters for Solana, Abstract, or smart accounts.
-    // Artiq uses standard Ethereum wallets on Arc.
+    // Artic uses standard Ethereum wallets on Arc.
     // https://docs.privy.io/basics/react/installation
     config.externals.push({
       "@solana/kit": "commonjs @solana/kit",

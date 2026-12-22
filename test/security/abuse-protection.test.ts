@@ -504,3 +504,80 @@ test("full fallback pools remain isolated by policy and identity class while hea
     assert.equal(sharedRequests, 1, "shared storage can admit an identity even when its bounded local fallback pool is full");
   });
 });
+
+test("429 responses with immutable upstream headers retain their body and cooldown", async (t) => {
+  t.mock.method(Date, "now", () => fixedNow + 480_000);
+  await environment({ ARTIQ_TRUSTED_PROXY: "cloudflare" }, async () => {
+    for (const retryAfter of [undefined, "7"]) {
+      const upstream = Response.json({ error: "Provider quota reached" }, {
+        status: 429,
+        headers: { "Cache-Control": "public, max-age=60", ...(retryAfter ? { "Retry-After": retryAfter } : {}) },
+      });
+      // Fetch responses expose headers whose mutation throws.
+      t.mock.method(upstream.headers, "set", () => { throw new TypeError("immutable"); });
+      const handler = withAbuseProtection("test.upstream.rate-limited", "read", async () => upstream);
+      const response = await handler(request("203.0.113.70"));
+      assert.equal(response.status, 429);
+      assert.equal(response.headers.get("retry-after"), retryAfter ?? "30");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.deepEqual(await response.json(), { error: "Provider quota reached" });
+    }
+    const row = (await securitySnapshot()).routes.find(({ route }) => route === "test.upstream.rate-limited");
+    assert.equal(row?.rateLimited, 2);
+    assert.equal(row?.errors, 0);
+  });
+});
+
+test("invalid shared metric rows fall back to accurate instance counters", async (t) => {
+  let now = fixedNow + 540_000;
+  t.mock.method(Date, "now", () => now);
+  let row: unknown;
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init?: RequestInit) => {
+    const command = JSON.parse(String(init?.body)) as unknown[];
+    const script = String(command[1]);
+    const result = script.includes("HGETALL") ? [row, ...Array.from({ length: 59 }, () => [])]
+      : script.includes("HINCRBY") ? 1 : [1, 60];
+    return Response.json({ result });
+  });
+  await environment(redisEnvironment, async () => {
+    const handler = withAbuseProtection("test.redis.invalid-metrics", "read", async () => new Response(null, { status: 204 }));
+    let requests = 0;
+    for (row of [
+      "unexpected row",
+      ["test.redis.invalid-metrics|requests"],
+      ["test.redis.invalid-metrics|requests", "-1"],
+      ["test.redis.invalid-metrics|requests", "1.5"],
+      ["test.redis.invalid-metrics|requests", "Infinity"],
+      ["test.redis.invalid-metrics|requests", "9007199254740992"],
+    ]) {
+      assert.equal((await handler(request("203.0.113.71"))).status, 204);
+      requests++;
+      const snapshot = await securitySnapshot();
+      assert.equal(snapshot.scope, "instance");
+      assert.equal(snapshot.degraded, true);
+      assert.equal(snapshot.routes.find(({ route }) => route === "test.redis.invalid-metrics")?.requests, requests);
+      now += 15_001;
+    }
+  });
+});
+
+test("fractional Redis cooldowns cannot produce invalid Retry-After headers", async (t) => {
+  t.mock.method(Date, "now", () => fixedNow + 720_000);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ result: [0, 1.5] }));
+  await environment(redisEnvironment, async () => {
+    const handler = withAbuseProtection("test.redis.invalid-cooldown", "screening", async () => new Response(null, { status: 204 }));
+    for (let index = 0; index < 30; index++) assert.equal((await handler(request("203.0.113.72"))).status, 204);
+    const response = await handler(request("203.0.113.72"));
+    assert.equal(response.status, 429);
+    assert.match(response.headers.get("retry-after") ?? "", /^\d+$/);
+    assert.equal((await securitySnapshot()).degraded, true);
+  });
+});
+
+test("partial Redis credentials are reported as degraded configuration", async () => {
+  await environment({ ARTIQ_SECURITY_REDIS_TOKEN: "synthetic-test-token" }, async () => {
+    const snapshot = await securitySnapshot();
+    assert.equal(snapshot.scope, "instance");
+    assert.equal(snapshot.degraded, true);
+  });
+});

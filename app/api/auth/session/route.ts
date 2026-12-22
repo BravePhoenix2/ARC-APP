@@ -28,7 +28,7 @@ async function handleGET(request: NextRequest) {
 async function handleDELETE(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+    return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   }
   try {
     const token = request.cookies.get(WALLET_SESSION_COOKIE)?.value;

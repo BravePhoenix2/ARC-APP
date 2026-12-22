@@ -90,7 +90,7 @@ export default function SecurityPage() {
       <Atmosphere />
       <header className="gallery-nav z-30 border-b border-[var(--border-soft)] px-6 py-4 sm:px-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <Link href="/" aria-label="Artiq home"><ArticLogo className="text-2xl" /></Link>
+          <Link href="/" aria-label="Artic home"><ArticLogo className="text-2xl" /></Link>
           <div className="flex flex-wrap items-center justify-end gap-3"><Link href="/admin/submissions" className="hidden items-center gap-2 text-sm font-semibold sm:flex"><ArrowLeft size={15} aria-hidden="true" /> Review queue</Link><ThemeToggle /><ConnectWalletButton /></div>
         </div>
       </header>
@@ -111,7 +111,7 @@ export default function SecurityPage() {
             <ShieldCheck size={28} className="text-[#b55fbe]" aria-hidden="true" />
             <h2 className="mt-5 text-2xl">Finish verifying your account</h2>
             <p className="mt-3 text-sm leading-6 text-[var(--muted-text)]">Finish verifying your account to open request metrics.</p>
-            {session.pendingAccounts.length > 0 && <div className="mt-5 space-y-3"><p className="text-sm font-semibold">Choose your existing Artiq account</p>{session.pendingAccounts.map((account) => <button key={account.id} type="button" disabled={session.isSyncing} onClick={() => void session.selectAccount(account.id)} className="block w-full break-all rounded-xl border border-[var(--border-soft)] px-4 py-3 text-left text-sm hover:bg-[var(--chip-bg)] disabled:opacity-60">{account.label}</button>)}</div>}
+            {session.pendingAccounts.length > 0 && <div className="mt-5 space-y-3"><p className="text-sm font-semibold">Choose your existing Artic account</p>{session.pendingAccounts.map((account) => <button key={account.id} type="button" disabled={session.isSyncing} onClick={() => void session.selectAccount(account.id)} className="block w-full break-all rounded-xl border border-[var(--border-soft)] px-4 py-3 text-left text-sm hover:bg-[var(--chip-bg)] disabled:opacity-60">{account.label}</button>)}</div>}
             {!session.pendingAccounts.length && <button type="button" onClick={() => void session.refresh()} disabled={session.isSyncing} className={`${secondaryButton} mt-6`}>{session.isSyncing ? "Verifying…" : "Retry verification"}</button>}
             {session.error && <p role="alert" className="mt-4 text-sm leading-6 text-[#EF476F]">{session.error}</p>}
           </section>

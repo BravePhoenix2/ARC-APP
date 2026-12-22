@@ -303,7 +303,7 @@ export default function SubmissionReviewPage() {
       <Atmosphere />
       <header className="gallery-nav z-30 border-b border-[var(--border-soft)] px-6 py-4 sm:px-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <Link href="/" aria-label="Artiq home"><ArticLogo className="text-2xl" /></Link>
+          <Link href="/" aria-label="Artic home"><ArticLogo className="text-2xl" /></Link>
           <div className="flex flex-wrap items-center justify-end gap-3"><Link href="/marketplace" className="hidden items-center gap-2 text-sm font-semibold sm:flex"><ArrowLeft size={15} aria-hidden="true" /> Marketplace</Link><ThemeToggle /><ConnectWalletButton /></div>
         </div>
       </header>
@@ -312,7 +312,7 @@ export default function SubmissionReviewPage() {
           <div>
             <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-[var(--faint-text)]"><ShieldCheck size={14} aria-hidden="true" /> The curator’s desk</p>
             <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">Art worth <span className="hero-word">sharing.</span></h1>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--muted-text)]">Review creator applications. Approved NFTs and ART BAZZAR artwork are published in the Artiq marketplace.</p>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-[var(--muted-text)]">Review creator applications. Approved NFTs and ART BAZZAR artwork are published in the Artic marketplace.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">{authorized && <Link href="/admin/security" className={secondaryButton}><ShieldCheck size={15} aria-hidden="true" /> Request protection</Link>}<span className="rounded-full border border-[var(--border-soft)] bg-[var(--chip-bg)] px-3 py-2 text-xs font-semibold">{arcChain.name}{arcChain.testnet ? " · Test USDC" : ""}</span></div>
         </div>
@@ -324,7 +324,7 @@ export default function SubmissionReviewPage() {
             <ShieldCheck size={28} className="text-[#b55fbe]" aria-hidden="true" />
             <h2 className="mt-5 text-2xl">Finish verifying your account</h2>
             <p className="mt-3 break-all text-sm leading-6 text-[var(--muted-text)]">You’re signed in{session.profile?.email ? ` as ${session.profile.email}` : ""}. We need to finish verifying your account before opening the review queue.</p>
-            {session.pendingAccounts.length > 0 && <div className="mt-5 space-y-3"><p className="text-sm font-semibold">Choose your existing Artiq account</p>{session.pendingAccounts.map((account) => <button key={account.id} type="button" disabled={session.isSyncing} onClick={() => void session.selectAccount(account.id)} className="block w-full break-all rounded-xl border border-[var(--border-soft)] px-4 py-3 text-left text-sm hover:bg-[var(--chip-bg)] disabled:opacity-60">{account.label}</button>)}</div>}
+            {session.pendingAccounts.length > 0 && <div className="mt-5 space-y-3"><p className="text-sm font-semibold">Choose your existing Artic account</p>{session.pendingAccounts.map((account) => <button key={account.id} type="button" disabled={session.isSyncing} onClick={() => void session.selectAccount(account.id)} className="block w-full break-all rounded-xl border border-[var(--border-soft)] px-4 py-3 text-left text-sm hover:bg-[var(--chip-bg)] disabled:opacity-60">{account.label}</button>)}</div>}
             {session.error && <p role="alert" className="mt-4 text-sm leading-6 text-[#EF476F]">{session.error}</p>}
             <div className="mt-6 flex flex-wrap gap-3">{!session.pendingAccounts.length && <button type="button" onClick={() => void session.refresh()} disabled={session.isSyncing} className="gallery-button rounded-full px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{session.isSyncing ? "Verifying…" : "Retry verification"}</button>}<button type="button" onClick={() => void session.logout()} className={secondaryButton}>Sign out to change account</button></div>
           </section>

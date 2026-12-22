@@ -23,7 +23,7 @@ export const runtime = "nodejs";
 async function handlePOST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+    return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   }
   if (getPrivyAppId()) {
     return NextResponse.json({ error: "Use the Sign in button to continue with email or your wallet.", code: "USE_PRIVY_LOGIN" }, { status: 409, headers });
@@ -39,14 +39,12 @@ async function handlePOST(request: NextRequest) {
 
   try {
     const challenge = await prisma.walletChallenge.findUnique({ where: { nonce } });
+    const expectedMessage = challenge && createWalletMessage({
+      origin: walletRequestOrigin(request), walletAddress, nonce,
+      issuedAt: challenge.createdAt, expiresAt: challenge.expiresAt,
+    });
     if (!challenge || challenge.walletAddress !== walletAddress || challenge.expiresAt <= new Date() ||
-        challenge.message !== createWalletMessage({
-          origin: walletRequestOrigin(request),
-          walletAddress,
-          nonce,
-          issuedAt: challenge.createdAt,
-          expiresAt: challenge.expiresAt,
-        })) {
+        (challenge.message !== expectedMessage && challenge.message !== expectedMessage?.replace("Sign in to Artic ", "Sign in to Artiq "))) {
       return NextResponse.json({ error: "This sign-in request expired or was already used. Sign in again." }, { status: 401, headers });
     }
 

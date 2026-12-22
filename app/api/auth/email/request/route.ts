@@ -24,7 +24,7 @@ async function handleGET() {
 
 async function handlePOST(request: NextRequest) {
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+    return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   }
   if (getPrivyAppId()) {
     return NextResponse.json({ error: "Use the Sign in button to continue with email or your wallet.", code: "USE_PRIVY_LOGIN" }, { status: 409, headers });

@@ -119,6 +119,17 @@ test("binds the signature to its origin and rejects expired challenges and sessi
   assert.equal((await sessionRoute.GET(request("session", undefined, cookie))).status, 401);
 });
 
+test("new sign-in messages use Artic while an existing pre-rename challenge remains usable once", async () => {
+  const fresh = await challenge();
+  assert.match(fresh.message, /Sign in to Artic /);
+  const message = fresh.message.replace("Sign in to Artic ", "Sign in to Artiq ");
+  await db.walletChallenge.update({ where: { nonce: fresh.nonce }, data: { message } });
+  const signed = { ...fresh, message, signature: await account.signMessage({ message }) };
+  assert.equal((await verifyRoute.POST(request("verify", signed, undefined, "https://other.example"))).status, 401);
+  assert.equal((await verifyRoute.POST(request("verify", signed))).status, 200);
+  assert.equal((await verifyRoute.POST(request("verify", signed))).status, 401);
+});
+
 test("a concurrent nonce replay cannot create two sessions", async () => {
   const signed = await challenge();
   const beforeCount = await db.walletSession.count({ where: { expiresAt: { gt: new Date() } } });

@@ -95,8 +95,8 @@ async function consume(policy: ProtectionPolicy, subject: string, account: boole
   if ((!local.allowed && !local.capacity) || !redisConfig()) return local;
   try {
     const keyWithWindow = `artiq:security:v1:rate:${key}:${Math.floor(now / rule.windowMs)}`;
-    const result = await redisCommand(["EVAL", rateScript, 1, keyWithWindow, limit, rule.windowMs - now % rule.windowMs]) as number[];
-    if (!Array.isArray(result) || result.length !== 2 || !result.every(Number.isFinite) || ![0, 1].includes(result[0]) || result[1] < 1) throw new Error();
+    const result = await redisCommand(["EVAL", rateScript, 1, keyWithWindow, limit, rule.windowMs - now % rule.windowMs]);
+    if (!Array.isArray(result) || result.length !== 2 || !result.every(Number.isSafeInteger) || ![0, 1].includes(result[0]) || result[1] < 1) throw new Error();
     return { allowed: result[0] === 1, retryAfter: result[0] === 1 ? 0 : Math.max(1, result[1]) };
   } catch { state.redisFailedUntil = Date.now() + 15_000; return local; }
 }
@@ -107,8 +107,10 @@ for i, key in ipairs(KEYS) do redis.call('EXPIRE', key, 7200) end
 return 1`;
 
 async function flushMetrics(): Promise<void> {
-  if (state.flushing) return state.flushing;
+  while (state.flushing) await state.flushing;
   if (!redisConfig() || !state.pendingMetrics.size) return;
+  clearTimeout(state.flushTimer);
+  state.flushTimer = undefined;
   const pending = state.pendingMetrics;
   state.pendingMetrics = new Map();
   const task = (async () => {
@@ -126,7 +128,19 @@ async function flushMetrics(): Promise<void> {
     } catch { state.redisFailedUntil = Date.now() + 15_000; }
   })();
   state.flushing = task;
-  try { await task; } finally { if (state.flushing === task) state.flushing = undefined; }
+  try { await task; } finally {
+    if (state.flushing === task) state.flushing = undefined;
+    scheduleMetricsFlush();
+  }
+}
+
+function scheduleMetricsFlush() {
+  if (state.flushTimer || state.flushing || !state.pendingMetrics.size || !redisConfig()) return;
+  state.flushTimer = setTimeout(() => {
+    state.flushTimer = undefined;
+    void flushMetrics();
+  }, 1_000);
+  state.flushTimer.unref?.();
 }
 
 function record(route: string, delta: Partial<SecurityCounts>) {
@@ -139,13 +153,7 @@ function record(route: string, delta: Partial<SecurityCounts>) {
   for (const field of Object.keys(counts) as (keyof SecurityCounts)[]) counts[field] += delta[field] ?? 0;
   routes.set(route, counts);
   state.pendingMetrics.set(minute, routes);
-  if (!state.flushTimer) {
-    state.flushTimer = setTimeout(() => {
-      state.flushTimer = undefined;
-      void flushMetrics();
-    }, 1_000);
-    state.flushTimer.unref?.();
-  }
+  scheduleMetricsFlush();
 }
 
 function rejected(retryAfter: number, busy = false) {
@@ -212,8 +220,10 @@ export function withAbuseProtection<Args extends unknown[]>(route: string, polic
       const response = await handler(request, ...args);
       status = response.status;
       if (status === 429) {
-        response.headers.set("Cache-Control", "private, no-store");
-        if (!response.headers.has("Retry-After")) response.headers.set("Retry-After", "30");
+        const headers = new Headers(response.headers);
+        headers.set("Cache-Control", "private, no-store");
+        if (!headers.has("Retry-After")) headers.set("Retry-After", "30");
+        return new Response(response.body, { status, statusText: response.statusText, headers });
       }
       return response;
     } finally {
@@ -232,28 +242,38 @@ const snapshotScript = `local rows = {}
 for i, key in ipairs(KEYS) do rows[i] = redis.call('HGETALL', key) end
 return rows`;
 export async function securitySnapshot() {
-  const local = state.store.snapshot();
-  const configured = Boolean(process.env.ARTIQ_SECURITY_REDIS_URL);
+  const configured = Boolean(process.env.ARTIQ_SECURITY_REDIS_URL || process.env.ARTIQ_SECURITY_REDIS_TOKEN);
   if (redisConfig()) {
     try {
       await flushMetrics();
       const minute = Math.floor(Date.now() / MINUTE);
       const keys = Array.from({ length: 60 }, (_, index) => `artiq:security:v1:metrics:${minute - index}`);
-      const rows = await redisCommand(["EVAL", snapshotScript, keys.length, ...keys]) as string[][];
+      const rows = await redisCommand(["EVAL", snapshotScript, keys.length, ...keys]);
       if (!Array.isArray(rows) || rows.length !== 60) throw new Error();
       const grouped = new Map<string, SecurityCounts>();
-      for (const row of rows) for (let i = 0; i < row.length; i += 2) {
-        const [route, field] = row[i].split("|");
-        if (!Object.prototype.hasOwnProperty.call(emptyCounts(), field)) continue;
-        const counts = grouped.get(route) ?? emptyCounts();
-        counts[field as keyof SecurityCounts] += Number(row[i + 1]) || 0;
-        grouped.set(route, counts);
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length % 2 !== 0) throw new Error();
+        for (let i = 0; i < row.length; i += 2) {
+          if (typeof row[i] !== "string" || typeof row[i + 1] !== "string" || !/^\d+$/.test(row[i + 1])) throw new Error();
+          const [route, field, extra] = row[i].split("|");
+          if (!route || !field || extra !== undefined) throw new Error();
+          if (!Object.prototype.hasOwnProperty.call(emptyCounts(), field)) continue;
+          const counts = grouped.get(route) ?? emptyCounts();
+          const count = counts[field as keyof SecurityCounts] + Number(row[i + 1]);
+          if (!Number.isSafeInteger(count)) throw new Error();
+          counts[field as keyof SecurityCounts] = count;
+          grouped.set(route, counts);
+        }
       }
       const totals = emptyCounts();
       const routes = Array.from(grouped, ([route, counts]) => ({ route, ...counts })).sort((a, b) => b.requests - a.requests);
-      for (const row of routes) for (const field of Object.keys(totals) as (keyof SecurityCounts)[]) totals[field] += row[field];
-      return { ...local, scope: "shared" as const, totals, routes, degraded: false, trustedProxy: process.env.ARTIQ_TRUSTED_PROXY || "none" };
+      for (const row of routes) for (const field of Object.keys(totals) as (keyof SecurityCounts)[]) {
+        const count = totals[field] + row[field];
+        if (!Number.isSafeInteger(count)) throw new Error();
+        totals[field] = count;
+      }
+      return { ...state.store.snapshot(), scope: "shared" as const, totals, routes, degraded: false, trustedProxy: process.env.ARTIQ_TRUSTED_PROXY || "none" };
     } catch { state.redisFailedUntil = Date.now() + 15_000; }
   }
-  return { ...local, degraded: configured, trustedProxy: process.env.ARTIQ_TRUSTED_PROXY || "none" };
+  return { ...state.store.snapshot(), degraded: configured, trustedProxy: process.env.ARTIQ_TRUSTED_PROXY || "none" };
 }

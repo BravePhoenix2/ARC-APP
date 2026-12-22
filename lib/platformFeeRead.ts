@@ -32,7 +32,7 @@ export function isMissingPlatformFeeInterface(error: unknown): boolean {
   return false;
 }
 
-// Existing Artiq deployments are direct Solidity contracts. Inspect executable
+// Existing Artic deployments are direct Solidity contracts. Inspect executable
 // opcodes (excluding PUSH data and Solidity metadata), and never infer the
 // implementation of a proxy from its dispatcher.
 function isLegacyDirectDeployment(code: Hex): boolean {

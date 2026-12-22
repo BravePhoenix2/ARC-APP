@@ -74,7 +74,7 @@ export function UnconfiguredPrivyAuthProvider({ children }: { children: ReactNod
   return <PrivySessionContext.Provider value={value}>{children}</PrivySessionContext.Provider>;
 }
 
-/** Converts signed Privy tokens to a short-lived, server-verified Artiq session. */
+/** Converts signed Privy tokens to a short-lived, server-verified Artic session. */
 export default function PrivyAuthProvider({ children }: { children: ReactNode }) {
   const { ready, authenticated: sdkAuthenticated, user: sdkUser, getAccessToken, login: openLogin, logout: sdkLogout } = usePrivy();
   const { identityToken: observedIdentityToken } = useIdentityToken();
@@ -229,7 +229,7 @@ export default function PrivyAuthProvider({ children }: { children: ReactNode })
         if (response.status === 409 && body?.code === "ACCOUNT_SELECTION_REQUIRED") {
           clearSession();
           setPendingAccounts(accountChoices(body.accounts));
-          setError("Choose the Artiq account you want to continue with.");
+          setError("Choose the Artic account you want to continue with.");
           return false;
         }
         if (!response.ok) {
@@ -326,7 +326,7 @@ export default function PrivyAuthProvider({ children }: { children: ReactNode })
     if (binding) {
       void sync();
     } else {
-      // Revoke a leftover Artiq cookie after Privy expires or signs out in
+      // Revoke a leftover Artic cookie after Privy expires or signs out in
       // another tab. The UI never treats a cookie alone as authenticated.
       void revokeServerSession().catch(() => undefined);
     }
@@ -417,7 +417,7 @@ export default function PrivyAuthProvider({ children }: { children: ReactNode })
 
   const connectedWallets = useMemo(() => wallets.filter((wallet) => verified?.user.walletAddresses.some((linked) => linked.toLowerCase() === wallet.address.toLowerCase())).map((wallet) => ({
     address: wallet.address,
-    label: wallet.walletClientType === "privy" ? "Artiq wallet" : wallet.meta.name || "Connected wallet",
+    label: wallet.walletClientType === "privy" ? "Artic wallet" : wallet.meta.name || "Connected wallet",
   })), [verified, wallets]);
 
   const selectWallet = useCallback(async (walletAddress: string): Promise<boolean> => {

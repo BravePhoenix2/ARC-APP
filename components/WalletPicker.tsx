@@ -132,7 +132,7 @@ export default function WalletPicker({ open, onClose, connectors, connect, isCon
         <p id={descriptionId} className="mt-3 text-sm leading-6 text-[var(--muted-text)]">Choose an installed wallet to connect to Arc.</p>
         {isDetecting ? <p role="status" className="mt-6 flex items-center gap-2 text-sm"><LoaderCircle size={16} className="animate-spin" />Finding your wallets…</p> : (
           <>
-            {!hasInstalledWallet && <p className="mt-5 rounded-xl bg-[var(--chip-bg)] p-3 text-xs leading-5 text-[var(--muted-text)]">No wallet detected. Install one below, then refresh this page. On mobile, open Artiq inside your wallet’s browser.</p>}
+            {!hasInstalledWallet && <p className="mt-5 rounded-xl bg-[var(--chip-bg)] p-3 text-xs leading-5 text-[var(--muted-text)]">No wallet detected. Install one below, then refresh this page. On mobile, open Artic inside your wallet’s browser.</p>}
             <div className="mt-5 space-y-2">
               {choices.map(({ connector, available }) => {
                 const detail = walletDetails[connector.id];

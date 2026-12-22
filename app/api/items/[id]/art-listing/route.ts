@@ -31,7 +31,7 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
   if (!body || typeof body !== "object" || !("txHash" in body) || typeof body.txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(body.txHash)) return NextResponse.json({ error: "Provide a valid listing transaction hash." }, { status: 400, headers });
   try {
     const [chainId, receipt] = await Promise.all([deploymentClient.getChainId(), deploymentClient.getTransactionReceipt({ hash: body.txHash as Hash })]);
-    if (chainId !== 5042002 || receipt.status !== "success" || receipt.to?.toLowerCase() !== market.toLowerCase()) return NextResponse.json({ error: "The transaction must successfully create an Artiq Art listing." }, { status: 400, headers });
+    if (chainId !== 5042002 || receipt.status !== "success" || receipt.to?.toLowerCase() !== market.toLowerCase()) return NextResponse.json({ error: "The transaction must successfully create an Artic Art listing." }, { status: 400, headers });
     const logs = parseEventLogs({ abi: artMarketAbi, eventName: "ArtListed", logs: receipt.logs.filter((log) => log.address.toLowerCase() === market.toLowerCase()), strict: true });
     const events = logs.filter(({ args }) => args.artId === keccak256(toHex(item.id)) && args.price === usdcAmount(String(item.priceUsdc ?? 0)) && args.seller.toLowerCase() === receipt.from.toLowerCase());
     if (events.length !== 1) return NextResponse.json({ error: "The listing's artwork, price, or seller does not match the approved artwork." }, { status: 400, headers });

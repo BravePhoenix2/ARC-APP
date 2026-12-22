@@ -65,8 +65,8 @@ export function AppAccessGate({ children }: { children: ReactNode }) {
 
   return <main className="gallery-page flex min-h-screen items-center justify-center px-6 py-16 text-[var(--page-text)]">
     <div className="w-full max-w-md">
-      <Link href="/" aria-label="Artiq home"><ArticLogo className="text-2xl" /></Link>
-      <h1 className="mt-8 text-2xl font-bold">Sign in to enter Artiq</h1>
+      <Link href="/" aria-label="Artic home"><ArticLogo className="text-2xl" /></Link>
+      <h1 className="mt-8 text-2xl font-bold">Sign in to enter Artic</h1>
       <p role="status" className="mb-6 mt-3 text-sm leading-6 text-[var(--muted-text)]">{!session.ready ? "Loading sign-in…" : "Continue with email or your wallet to access the app."}</p>
       {!session.sdkAuthenticated && !session.pendingAccounts.length && <button type="button" className={actionClass} disabled={!session.ready || session.authenticationState === "signing-out"} onClick={() => session.login()}>Sign in to continue</button>}
       <SignInStatus />

@@ -231,9 +231,9 @@ textarea {
 }
 
 /* Daily Muse opens gently, respecting the visitor's motion preference. */
-@keyframes artiq-muse-reveal {
+@keyframes artic-muse-reveal {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.muse-reveal { animation: artiq-muse-reveal 350ms ease-out; }
+.muse-reveal { animation: artic-muse-reveal 350ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .muse-reveal { animation: none; } }

@@ -21,7 +21,7 @@ async function handleGET(request: NextRequest) {
 
 async function handleDELETE(request: NextRequest) {
   if (!sameOrigin(request)) {
-    return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+    return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   }
   try {
     await revokeEmailSession(request);

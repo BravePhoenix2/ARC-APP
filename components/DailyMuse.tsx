@@ -50,7 +50,7 @@ export default function DailyMuse({ mode = "NFT" }: { mode?: "NFT" | "WEB2_ART" 
     <div className="grid items-center gap-6 md:grid-cols-[1fr_1.1fr]">
       <div><p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.18em] text-[#b55fbe]"><Sparkles size={14} aria-hidden="true" />Daily Muse · a little art ritual</p>
         <h2 className="mt-3 text-2xl sm:text-3xl">One day. One new perspective.</h2>
-        <p className="mt-3 max-w-md text-sm leading-6 text-[var(--muted-text)]">Unwrap a work from the Artiq community. Notice something new, meet its creator, and keep the ones that stay with you.</p>
+        <p className="mt-3 max-w-md text-sm leading-6 text-[var(--muted-text)]">Unwrap a work from the Artic community. Notice something new, meet its creator, and keep the ones that stay with you.</p>
         <p className="mt-4 inline-flex items-center gap-2 text-[11px] text-[var(--muted-text)]"><BookOpen size={14} aria-hidden="true" />Your notebook · {pages.length} discovery {pages.length === 1 ? "day" : "days"}</p>
         <p className="mt-2 text-[10px] text-[var(--faint-text)]">Notebook saved on this browser. New picks arrive at midnight Lagos time.</p>
         {query.isError && data && <p role="status" className="mt-2 text-xs text-[var(--muted-text)]">Showing the last available pick. <button type="button" className="underline" onClick={() => void query.refetch()}>Refresh pick</button></p>}

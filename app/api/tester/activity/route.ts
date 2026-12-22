@@ -103,11 +103,15 @@ async function handlePOST(request: NextRequest) {
       }
     } else {
       let verified = false;
-      try { verified = await verifyMessage({ address: receipt.from, message: testerActivityMessage(session.userId, hash), signature: walletSignature as Hash }); } catch { /* Invalid proof is a forbidden claim. */ }
+      const message = testerActivityMessage(session.userId, hash);
+      for (const proof of [message, message.replace(/^Artic /, "Artiq ")]) {
+        try { verified = await verifyMessage({ address: receipt.from, message: proof, signature: walletSignature as Hash }); } catch { /* Invalid proof is a forbidden claim. */ }
+        if (verified) break;
+      }
       if (!verified) return NextResponse.json({ error: "The signature must come from the wallet that made this transaction." }, { status: 403, headers });
     }
     const milestone = await inferMilestone(receipt);
-    if (!milestone) return NextResponse.json({ recorded: false, reason: "This transaction does not complete a supported Artiq tester milestone." }, { headers });
+    if (!milestone) return NextResponse.json({ recorded: false, reason: "This transaction does not complete a supported Artic tester milestone." }, { headers });
     if (kind !== undefined && kind !== milestone) return NextResponse.json({ error: "The transaction does not match that tester activity." }, { status: 400, headers });
     const awarded = await prisma.$transaction(async (tx) => {
       const used = await tx.testerMilestone.findUnique({ where: { chainId_txHash: { chainId: 5042002, txHash: hash } }, select: { profile: { select: { userId: true } } } });

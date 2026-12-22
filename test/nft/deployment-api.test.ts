@@ -155,6 +155,17 @@ test("public detail and token metadata omit private identity and use the configu
   assert.deepEqual(await token.json(), { name: item.title, description: item.description, image: `${canonicalOrigin}${item.imageUrl}`, attributes: [{ trait_type: "Palette", value: "Blue" }] });
 });
 
+test("collections without a saved symbol recover both current and pre-rename deployment receipts", async () => {
+  for (const [index, symbol] of ["ARTIC", "ARTIQ"].entries()) {
+    const item = await nft({ symbol: null });
+    const address = `0x${String(index + 6).repeat(40)}` as Address;
+    const txHash = collectionReceipt({ ...item, symbol }, address);
+    const response = await deployment.POST(request(`/api/items/${item.id}/deployment`, { txHash }), { params: Promise.resolve({ id: item.id }) });
+    assert.equal(response.status, 200, await response.text());
+    assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).contractAddress?.toLowerCase(), address);
+  }
+});
+
 test("deployment rejects wrong origins, anonymous requests, other accounts, and unbound sessions before RPC", async () => {
   const item = await nft();
   const before = reads;

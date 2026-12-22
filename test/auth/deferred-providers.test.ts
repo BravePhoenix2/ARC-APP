@@ -123,7 +123,7 @@ test("deferred wallet loading never grants access to a direct app link", async (
   pathname = "/nfts";
   const html = renderToStaticMarkup(React.createElement(Providers, null, React.createElement(Probe)));
   assert.doesNotMatch(html, /Page content/);
-  assert.match(html, /Sign in to enter Artiq/);
+  assert.match(html, /Sign in to enter Artic/);
   assert.equal(loads, 0);
   await render();
   assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /Page content/);

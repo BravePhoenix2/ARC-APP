@@ -62,7 +62,7 @@ function identityCookie(request: NextRequest, accessToken: string): string | und
 
 function label(account: Candidate): string {
   if (account.email && account.emailVerifiedAt) return "Email account";
-  return account.walletAddress ? `${account.walletAddress.slice(0, 6)}…${account.walletAddress.slice(-4)}` : "Artiq account";
+  return account.walletAddress ? `${account.walletAddress.slice(0, 6)}…${account.walletAddress.slice(-4)}` : "Artic account";
 }
 
 /** Existing records stay separate. A signed linked identity can select one account, never combine their data. */
@@ -161,7 +161,7 @@ async function handleGET(request: NextRequest) {
 }
 
 async function handlePOST(request: NextRequest) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+  if (!sameOrigin(request)) return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   if (!getPrivyAppId()) return NextResponse.json({ error: "Privy sign-in needs to be configured for this app.", code: "PRIVY_NOT_CONFIGURED" }, { status: 503, headers });
   let body: unknown;
   try { body = await limitedJson(request, 32_768, { totalMs: 10_000 }); } catch {
@@ -228,7 +228,7 @@ async function handlePOST(request: NextRequest) {
     clearWalletSessionCookie(response);
     return response;
   } catch (error) {
-    if (error instanceof AccountSelection) return NextResponse.json({ error: "Choose the existing Artiq account you want to keep using.", code: error.message, accounts: error.accounts }, { status: 409, headers });
+    if (error instanceof AccountSelection) return NextResponse.json({ error: "Choose the existing Artic account you want to keep using.", code: error.message, accounts: error.accounts }, { status: 409, headers });
     if (error instanceof Error && ["PRIVY_ACCOUNT_ALREADY_BOUND", "INVALID_ACCOUNT_SELECTION"].includes(error.message)) {
       return NextResponse.json({ error: "That account cannot be linked to this sign-in. Use its existing sign-in method.", code: error.message }, { status: 409, headers });
     }
@@ -239,7 +239,7 @@ async function handlePOST(request: NextRequest) {
 }
 
 async function handleDELETE(request: NextRequest) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "This request must come from Artiq." }, { status: 403, headers });
+  if (!sameOrigin(request)) return NextResponse.json({ error: "This request must come from Artic." }, { status: 403, headers });
   try {
     // Anonymous visits also call DELETE to clear stale browser cookies. Avoid
     // opening a write transaction when no revocable token was supplied.

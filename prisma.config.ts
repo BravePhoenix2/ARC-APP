@@ -24,7 +24,7 @@ export default defineConfig({
   schema: database.schema,
   migrations: {
     path: database.provider === "postgresql" ? "prisma/migrations" : "prisma/sqlite-migrations",
-    seed: "tsx prisma/seed.ts",
+    seed: "node --import tsx prisma/seed.ts",
   },
   datasource: {
     url: datasourceUrl,

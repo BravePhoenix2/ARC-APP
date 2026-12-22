@@ -1,4 +1,4 @@
-import { createPublicClient, getAddress, http, isAddress, zeroAddress, type Address, type Hash } from "viem";
+import { createPublicClient, getAddress, http, isAddress, toHex, zeroAddress, type Address, type Hash } from "viem";
 import { prisma } from "@/lib/prisma";
 import { arcChain } from "@/lib/arcConfig";
 import { COLLECTION_CREATION_FEE } from "@/lib/protocol";
@@ -48,11 +48,13 @@ export async function recordCollectionCreationPayment(input: PaymentInput) {
     collectionCreationPaymentClient.getTransaction({ hash: txHash }),
     collectionCreationPaymentClient.getTransactionReceipt({ hash: txHash }),
   ]);
+  // Transfers submitted before the brand correction keep their collection binding.
+  const paymentData = [collectionCreationFeeData(itemId), toHex(`Artiq collection creation fee v1\nChain: ${COLLECTION_CREATION_FEE_CHAIN_ID}\nCollection: ${itemId}`)];
   if (receipt.status !== "success") throw new CollectionCreationPaymentError("This creation payment reverted. No creation fee was received.", 400, "CREATION_PAYMENT_REVERTED");
   if (transaction.hash.toLowerCase() !== txHash || receipt.transactionHash.toLowerCase() !== txHash ||
       (transaction.chainId != null && transaction.chainId !== COLLECTION_CREATION_FEE_CHAIN_ID) || transaction.from.toLowerCase() !== payerWallet || receipt.from.toLowerCase() !== payerWallet ||
       transaction.to?.toLowerCase() !== recipientWallet || receipt.to?.toLowerCase() !== recipientWallet ||
-      transaction.value !== COLLECTION_CREATION_FEE || transaction.input.toLowerCase() !== collectionCreationFeeData(itemId).toLowerCase()) {
+      transaction.value !== COLLECTION_CREATION_FEE || !paymentData.some((data) => transaction.input.toLowerCase() === data.toLowerCase())) {
     throw new CollectionCreationPaymentError("The transaction must pay exactly 5 test USDC from your verified wallet to the platform wallet for this collection.");
   }
   for (let attempt = 0; attempt < 3; attempt++) {

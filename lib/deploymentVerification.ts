@@ -24,11 +24,12 @@ export async function verifiedCollection(item: Item, hash: Hash, factory: Addres
   const factoryMintSurcharge = await readMintSurchargeBps(deploymentClient, factory);
   if (item.imageCount > 1 && !await deploymentClient.readContract({ address: factory, abi: verificationAbi, functionName: "supportsImageSeries" })) throw new DeploymentVerificationError("The configured factory does not support image series.");
   const receipt = await deploymentClient.getTransactionReceipt({ hash });
-  if (receipt.status !== "success" || receipt.to?.toLowerCase() !== factory.toLowerCase()) throw new DeploymentVerificationError("The transaction must successfully create a collection through the configured Artiq factory.");
+  if (receipt.status !== "success" || receipt.to?.toLowerCase() !== factory.toLowerCase()) throw new DeploymentVerificationError("The transaction must successfully create a collection through the configured Artic factory.");
   const logs = parseEventLogs({ abi: factoryAbi, eventName: "CollectionCreated", logs: receipt.logs.filter((log) => log.address.toLowerCase() === factory.toLowerCase()), strict: true });
   const expectedStandard = item.nftKind === "EDITION" ? 2 : 1;
   const expectedSoulbound = item.nftKind === "SOULBOUND";
-  const events = logs.filter(({ args }) => args.name === item.title && args.symbol === (item.symbol || "ARTIQ") && args.standard === expectedStandard && args.soulbound === expectedSoulbound && args.creator.toLowerCase() === receipt.from.toLowerCase());
+  const symbols = item.symbol ? [item.symbol] : ["ARTIC", "ARTIQ"];
+  const events = logs.filter(({ args }) => args.name === item.title && symbols.includes(args.symbol) && args.standard === expectedStandard && args.soulbound === expectedSoulbound && args.creator.toLowerCase() === receipt.from.toLowerCase());
   if (events.length !== 1) throw new DeploymentVerificationError("The deployed NFT type, name, symbol, or creator does not match this collection.");
   const { collection: address, creator } = events[0].args;
   const [registeredCreator, owner, price, start, supply, limit, uri, royalty, mintSurcharge] = await Promise.all([

@@ -76,7 +76,7 @@ export function createWalletMessage(input: {
     `${origin.host} wants you to sign in with your Ethereum account:`,
     getAddress(input.walletAddress),
     "",
-    "Sign in to Artiq to submit your artwork and manage your applications. This signature does not send a transaction or cost gas.",
+    "Sign in to Artic to submit your artwork and manage your applications. This signature does not send a transaction or cost gas.",
     "",
     `URI: ${origin.origin}`,
     "Version: 1",
