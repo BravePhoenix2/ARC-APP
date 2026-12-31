@@ -180,8 +180,10 @@ export function useProtocolTransaction() {
         await after?.(transaction);
       }
     } catch (cause) {
+      const message = transactionError(cause);
       const uncertain = request && !request.hash && !walletRejected(cause);
-      setError(`${transactionError(cause)}${uncertain ? " Check your wallet’s activity before retrying. Verify any submitted transaction hash below." : ""}`);
+      const recoveryNote = "Check your wallet’s activity before retrying. Verify any submitted transaction hash below.";
+      setError(`${message}${uncertain && !message.toLowerCase().includes("check your wallet") ? ` ${recoveryNote}` : ""}`);
     } finally { active.current = false; setPending(false); }
   }
   return { ...wallet, address: effectiveAddress ?? undefined, isConnected: effectiveConnected, client, run, pending, phase, unresolved, error, hash, setError, checkStatus, clearCancelledRequest };
