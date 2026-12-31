@@ -19,10 +19,12 @@ let ready = true;
 let clientType = "privy";
 let sent: Array<{ input: Record<string, unknown>; options: Record<string, unknown> }>;
 let switched: number[];
+let modalOpen = false;
+let sendTransactionImpl: (input: Record<string, unknown>, options: Record<string, unknown>) => Promise<{ hash: string }>;
 let value: EmbeddedSender | null;
 let renderer: ReactTestRenderer | undefined;
 const deps: Record<string, unknown> = {
-  "@privy-io/react-auth": { useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet, switchChain: async (chainId: number) => { switched.push(chainId); } }] }), useSendTransaction: () => ({ sendTransaction: async (input: Record<string, unknown>, options: Record<string, unknown>) => { sent.push({ input, options }); return { hash }; } }) },
+  "@privy-io/react-auth": { useModalStatus: () => ({ isOpen: modalOpen }), useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet, switchChain: async (chainId: number) => { switched.push(chainId); } }] }), useSendTransaction: () => ({ sendTransaction: (input: Record<string, unknown>, options: Record<string, unknown>) => { sent.push({ input, options }); return sendTransactionImpl(input, options); } }) },
   "wagmi": { useAccount: () => ({ address: wallet }) },
   "@/hooks/useArtiqAccount": { useArtiqAccount: () => ({ ...account }) },
   "@/hooks/useEmbeddedTransaction": require("../../hooks/useEmbeddedTransaction"),
@@ -34,7 +36,7 @@ const output = { exports: {} as { default: typeof ProviderType } };
 new Function("require", "module", "exports", code)((name: string) => deps[name] ?? require(name), output, output.exports);
 function Consumer() { value = useEmbeddedTransaction(); return null; }
 function Harness() { return React.createElement(output.exports.default, null, React.createElement(Consumer)); }
-beforeEach(() => { ready = true; clientType = "privy"; sent = []; switched = []; account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
+beforeEach(() => { ready = true; clientType = "privy"; sent = []; switched = []; modalOpen = false; sendTransactionImpl = async () => ({ hash }); account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; });
 
 test("the native Privy prompt pins Arc, the selected wallet, the exact payment and visible cancellation", async () => {
@@ -61,4 +63,19 @@ test("unverified wallets and an incorrect chain cannot open a signing request", 
   await act(async () => renderer!.update(React.createElement(Harness)));
   await assert.rejects(value!.send({ ...request, chainId: 1 }, wallet), /Arc Testnet/);
   assert.equal(sent.length, 0);
+});
+
+test("a Privy sheet that closes without settling releases the caller instead of leaving the page blocked", async () => {
+  let settle!: (value: { hash: string }) => void;
+  sendTransactionImpl = async () => new Promise((resolve) => { settle = resolve; });
+  await act(async () => { renderer = create(React.createElement(Harness)); });
+  const pending = value!.send(request, wallet);
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  modalOpen = true;
+  await act(async () => renderer!.update(React.createElement(Harness)));
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  modalOpen = false;
+  await act(async () => renderer!.update(React.createElement(Harness)));
+  await assert.rejects(pending, /closed the approval window/);
+  settle({ hash });
 });
