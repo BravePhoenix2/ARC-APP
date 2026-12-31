@@ -24,7 +24,7 @@ const noop = () => null;
 const dependencies: Record<string, unknown> = {
   "next/navigation": { useRouter: () => ({ push: (destination: string) => destinations.push(destination) }) },
   "next/link": { default: ({ children, ...props }: React.PropsWithChildren) => React.createElement("a", props, children), __esModule: true },
-  "next/image": { default: noop, __esModule: true },
+  "@/components/ArtworkImage": { default: noop, __esModule: true },
   "@/components/Atmosphere": { default: noop, __esModule: true },
   "@/components/ArticLogo": { default: noop, __esModule: true },
   "@/components/ConnectWalletButton": { default: noop, __esModule: true },

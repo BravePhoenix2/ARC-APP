@@ -2,7 +2,7 @@
 
 import AiArtworkBadge from "@/components/AiArtworkBadge";
 import { hasAiImageSignals } from "@/lib/aiArtworkPolicy";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -142,7 +142,6 @@ function ReviewCard({ submission, onReview }: {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [decision, setDecision] = useState<ReviewDecision | null>(null);
-  const [imageFailed, setImageFailed] = useState(false);
   const [artReviewConfirmed, setArtReviewConfirmed] = useState(false);
   const submitting = useRef(false);
   const isNft = submission.itemType === "NFT";
@@ -188,13 +187,13 @@ function ReviewCard({ submission, onReview }: {
     <article className="gallery-card overflow-hidden" aria-labelledby={`submission-${submission.id}`}>
       <div className="grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[290px_minmax(0,1fr)]">
         <div className="gallery-card-media relative aspect-square bg-[var(--chip-bg)] md:aspect-auto md:min-h-[320px]">
-          {submission.imageUrl && !imageFailed ? (
-            <Image src={submission.imageUrl} alt={submission.title} fill unoptimized sizes="(min-width: 1024px) 290px, (min-width: 768px) 240px, 100vw" onError={() => setImageFailed(true)} className="object-cover" />
+          {submission.imageUrl ? (
+            <Image src={submission.imageUrl} alt={submission.title} fill unoptimized sizes="(min-width: 1024px) 290px, (min-width: 768px) 240px, 100vw" className="object-cover" />
           ) : (
             <div className="art-placeholder absolute inset-0"><span className="art-placeholder-shape" aria-hidden="true" /><span className="text-xs">Preview unavailable</span></div>
           )}
           <AiArtworkBadge creationMethod={hasAiImageSignals(submission.screening) ? "AI_GENERATED" : submission.creationMethod} className="!left-auto right-3" /><span className="absolute left-4 top-4 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs font-semibold backdrop-blur-md">{isNft ? "NFT collection" : "ART BAZZAR"}</span>
-          {submission.imageUrl && !imageFailed && <a href={submission.imageUrl} target="_blank" rel="noreferrer" className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-2 text-xs font-semibold backdrop-blur-md">View full image <ArrowUpRight size={14} aria-hidden="true" /></a>}
+          {submission.imageUrl && <a href={submission.imageUrl} target="_blank" rel="noreferrer" className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--glass-bg)] px-3 py-2 text-xs font-semibold backdrop-blur-md">View full image <ArrowUpRight size={14} aria-hidden="true" /></a>}
         </div>
         <div className="min-w-0 p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-3">

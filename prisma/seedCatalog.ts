@@ -11,7 +11,8 @@ function artwork(id: number) {
 }
 
 export function showcaseImageUrl(id: number) {
-  return artwork(id).imageUrl;
+  artwork(id);
+  return `/showcase/${id}.jpg`;
 }
 
 export const showcaseCreators = [

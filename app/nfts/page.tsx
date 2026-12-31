@@ -2,7 +2,7 @@
 
 import AiArtworkBadge from "@/components/AiArtworkBadge";
 import DailyMuse from "@/components/DailyMuse";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import WatchlistButton from "@/components/WatchlistButton";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -35,14 +35,13 @@ const KIND_USE = { COLLECTIBLE: "A piece worth collecting.", EDITION: "One work.
 const smallButton = "inline-flex items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] px-4 py-2.5 text-xs font-semibold transition hover:bg-[var(--chip-bg)] disabled:opacity-50";
 
 function CollectionCard({ collection }: { collection: NftCollection }) {
-  const [imageFailed, setImageFailed] = useState(false);
   const kind: NftKind = collection.nftKind && NFT_KINDS.includes(collection.nftKind) ? collection.nftKind : "COLLECTIBLE";
   const info = NFT_KIND_INFO[kind];
   const Icon = KIND_ICON[kind];
   const creator = collection.creator.username || (collection.creator.walletAddress ? `${collection.creator.walletAddress.slice(0, 6)}…${collection.creator.walletAddress.slice(-4)}` : "Artic creator");
   return <div className="relative"><div className="absolute right-3 top-3 z-20"><WatchlistButton itemId={collection.id} compact /></div><Link prefetch={false} href={`/nfts/${collection.id}`} className="gallery-card group block cursor-pointer min-w-0 overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#b55fbe]">
     <div className="gallery-card-media relative aspect-[1.08] bg-[var(--chip-bg)]"><AiArtworkBadge creationMethod={collection.creationMethod} />
-      {collection.imageUrl && !imageFailed ? <Image src={collection.imageUrl} alt={collection.title} fill unoptimized={!collection.imageUrl.startsWith("/api/uploads/")} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw" className="object-cover" onError={() => setImageFailed(true)} /> : <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_35%_25%,#b55fbe22,transparent_75%)]"><Icon size={60} strokeWidth={1} className="text-[#b55fbe]/60" aria-hidden="true" /></div>}
+      {collection.imageUrl ? <Image src={collection.imageUrl} alt={collection.title} fill sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw" className="object-cover" /> : <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_35%_25%,#b55fbe22,transparent_75%)]"><Icon size={60} strokeWidth={1} className="text-[#b55fbe]/60" aria-hidden="true" /></div>}
       <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/90 px-2.5 py-1.5 text-[10px] font-semibold text-[#362A67] backdrop-blur-sm"><Icon size={11} aria-hidden="true" />{info.label}</span>
       {collection.status === "CLOSED" && <span className="absolute bottom-12 left-3 rounded-full bg-[#362A67] px-3 py-1.5 text-[10px] font-semibold text-white">Mint closed</span>}
       <span className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-white/90 text-[#362A67] transition group-hover:-translate-y-1 group-hover:translate-x-1"><ArrowUpRight size={17} aria-hidden="true" /></span>

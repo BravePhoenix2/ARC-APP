@@ -18,7 +18,7 @@ const Badge = load("AiArtworkBadge");
 const dependencies = {
   "@/components/AiArtworkBadge": { default: Badge, __esModule: true },
   "@/components/WatchlistButton": { default: () => null, __esModule: true },
-  "next/image": { default: () => null, __esModule: true },
+  "@/components/ArtworkImage": { default: () => null, __esModule: true },
   "next/link": { default: ({ children, href }: React.PropsWithChildren<{ href: string }>) => React.createElement("a", { href }, children), __esModule: true },
 };
 

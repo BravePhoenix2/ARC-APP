@@ -34,7 +34,7 @@ test("showcase fills the galleries with credited images without altering real ac
   const items = await db.item.findMany({ where: { id: { in: showcaseItems.map((item) => item.id) }, AND: [publicItemWhere] }, include: { collectionImages: true, creator: true } });
   assert.equal(items.length, 20);
   for (const item of items) {
-    assert.match(item.imageUrl ?? "", /^https:\/\/(?:thumb\.wikimedia\.org|upload\.wikimedia\.org|openaccess-cdn\.clevelandart\.org)\//);
+    assert.match(item.imageUrl ?? "", /^\/showcase\/\d+\.jpg$/);
     assert.match(item.description ?? "", /Artic showcase/);
     assert.match(item.description ?? "", /Source: https:\/\/(?:www\.)?(?:artic\.edu\/artworks|clevelandart\.org\/art)\//);
     assert.match(item.creator.username ?? "", /Showcase/);

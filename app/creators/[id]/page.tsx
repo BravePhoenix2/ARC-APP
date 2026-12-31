@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import MarketNav from "@/components/MarketNav";
 import Atmosphere from "@/components/Atmosphere";
 import CatalogCard from "@/components/CatalogCard";

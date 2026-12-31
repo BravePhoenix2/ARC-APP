@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { artworkImageSource } from "@/lib/artworkImages";
 
 const retryDelays = [600, 1_500] as const;
 type ImageState = { source: string; attempt: number; retries: number; failed: boolean; retrying: boolean };
@@ -19,7 +20,7 @@ function retrySource(source: string, attempt: number) {
 
 /** Retry transient image failures twice, then leave further attempts to the user. */
 export function useImageRetry(imageUrl: string | null | undefined) {
-  const source = imageUrl ?? "";
+  const source = artworkImageSource(imageUrl ?? "");
   const [state, setState] = useState(() => initialState(source));
   const current = state.source === source ? state : initialState(source);
   const attempt = current.attempt;

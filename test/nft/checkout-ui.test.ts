@@ -54,6 +54,7 @@ const noop = () => null;
 const deps: Record<string, unknown> = {
   "next/link": { default: ({ children, ...props }: React.PropsWithChildren) => React.createElement("a", props, children), __esModule: true },
   "next/image": { default: noop, __esModule: true },
+  "@/components/ArtworkImage": { default: noop, __esModule: true },
   "@/components/Atmosphere": { default: noop, __esModule: true },
   "@/components/MarketNav": { default: noop, __esModule: true },
   "@/components/ReviewerOnly": { default: noop, __esModule: true },

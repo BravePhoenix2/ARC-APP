@@ -4,7 +4,7 @@ import AiArtworkBadge from "@/components/AiArtworkBadge";
 import { hasAiCreationMethod } from "@/lib/aiArtworkPolicy";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { keccak256, toHex, zeroAddress, type Hash } from "viem";

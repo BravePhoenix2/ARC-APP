@@ -60,7 +60,7 @@ Open http://localhost:3000. `db:setup` creates and seeds the local database.
 The seed adds 20 illustrated showcase entries (12 art listings and eight NFT
 collection concepts), four sample curator profiles, and collection image galleries.
 Images are credited public-domain works from the Art Institute of Chicago and
-the Cleveland Museum of Art, served from verified museum/Wikimedia image URLs;
+the Cleveland Museum of Art, bundled in `public/showcase` with source credits and checksums;
 showcase prices are illustrative and checkout/minting remain unavailable.
 Run `npm run db:seed` to refresh these samples in an existing database. The seed
 updates only reserved sample IDs and preserves connected, paid, and submitted works.
@@ -74,9 +74,17 @@ node --env-file=.env.render.local node_modules/prisma/build/index.js db seed
 npm run db:generate # Restore the client for the local database
 ```
 
-The hosted catalog reads these entries directly from PostgreSQL; no frontend
-redeploy is needed. Catalog cards refresh within their normal cache window,
+Deploy the bundled images before refreshing samples on an older release. After
+that deployment, the hosted catalog reads sample changes directly from PostgreSQL.
+Catalog cards refresh within their normal cache window,
 Daily Muse refreshes within a minute, and trending drops refresh hourly.
+
+To repair legacy live image links without waiting for a frontend release, preview
+`node --env-file=.env.render.local --import tsx scripts/repair-catalog-images.ts`,
+then repeat with `--apply`. It backs up references, caches the credited showcase
+images through private upload storage, and preserves creator originals and
+collection settings. Published gallery references retain the existing upload
+access controls. Running the preview again should report zero changes.
 
 For an existing local database, take a backup and use `npm run db:generate`
 and `npm run db:push` instead. Hosted PostgreSQL uses checked-in migrations;

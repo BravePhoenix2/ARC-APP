@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import AiArtworkBadge from "@/components/AiArtworkBadge";
 import { hasAiImageSignals } from "@/lib/aiArtworkPolicy";
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";

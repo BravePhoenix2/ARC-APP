@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Clock3, Gavel, ImagePlus, Package, Plus, Radio, Search, ShieldCheck, X } from "lucide-react";
 import { formatUnits, zeroAddress, type Address, type Hash } from "viem";

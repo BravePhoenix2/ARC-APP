@@ -16,7 +16,7 @@ const data: DailyMuseData = { day: "2026-10-21", nextAt: "2026-10-21T23:00:00.00
 const refetch = async () => {};
 const deps: Record<string, unknown> = {
   "next/link": { default: ({ children, ...props }: React.PropsWithChildren) => React.createElement("a", props, children), __esModule: true },
-  "next/image": { default: ({ src, alt }: { src: string; alt: string }) => React.createElement("img", { src, alt }), __esModule: true },
+  "@/components/ArtworkImage": { default: ({ src, alt }: { src: string; alt: string }) => React.createElement("img", { src, alt }), __esModule: true },
   "@tanstack/react-query": { useQuery: () => ({ data, refetch, isLoading: false, isError: false }) },
   "@/components/CreatorLink": { default: () => null, __esModule: true },
   "@/components/WatchlistButton": { default: ({ itemId }: { itemId: string }) => React.createElement("button", { "data-save-item": itemId }, "Watchlist"), __esModule: true },

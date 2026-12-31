@@ -8,7 +8,7 @@ export type GalleryImage = { position: number; filename: string; imageUrl: strin
 function GalleryImageTile({ image, creationMethod }: { image: GalleryImage; creationMethod?: string | null }) {
   const cover = useImageRetry(image.imageUrl);
   return <div className="rounded-xl border border-[var(--border-soft)] p-2">
-    <a href={image.imageUrl} target="_blank" rel="noreferrer" className="block">
+    <a href={cover.src} target="_blank" rel="noreferrer" className="block">
       <div className="relative aspect-square overflow-hidden rounded-lg"><AiArtworkBadge creationMethod={creationMethod} />{!cover.failed
         ? <Image key={cover.imageKey} src={cover.src} alt={image.filename} fill unoptimized sizes="180px" className="object-cover" onError={cover.onError} onLoad={cover.onLoad} />
         : <div className="flex h-full items-center justify-center bg-[var(--chip-bg)] p-3 text-center text-xs text-[var(--muted-text)]">{cover.retrying ? "Loading image…" : "Image unavailable"}</div>}

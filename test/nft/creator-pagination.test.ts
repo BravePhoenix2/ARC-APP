@@ -202,7 +202,7 @@ test("creator UI loads further works and searches the complete paginated catalog
   const deps: Record<string, unknown> = {
     "@tanstack/react-query": reactQuery,
     "next/navigation": { useParams: () => ({ id: "nia" }) },
-    "next/image": { __esModule: true, default: () => null },
+    "@/components/ArtworkImage": { __esModule: true, default: () => null },
     "@/components/MarketNav": { __esModule: true, default: () => null },
     "@/components/Atmosphere": { __esModule: true, default: () => null },
     "@/components/ShareItemButton": { __esModule: true, default: () => null },

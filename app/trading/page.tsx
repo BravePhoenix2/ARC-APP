@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import Atmosphere from "@/components/Atmosphere";
 import MarketNav from "@/components/MarketNav";
 import { useCatalogPage } from "@/hooks/useCatalogPage";

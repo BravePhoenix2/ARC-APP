@@ -1,3 +1,5 @@
+import { artworkImageSource } from "@/lib/artworkImages";
+
 /** Canonical token URLs must never depend on a caller-controlled Host header. */
 export function canonicalAppOrigin(): string {
   const value = process.env.ARTIQ_APP_ORIGIN || process.env.NEXT_PUBLIC_APP_URL ||
@@ -15,5 +17,6 @@ export function itemMetadataUri(item: { id: string; metadataUri: string | null; 
 
 export function publicImageUrl(imageUrl: string | null): string | undefined {
   if (!imageUrl) return undefined;
-  return imageUrl.startsWith("/") ? new URL(imageUrl, canonicalAppOrigin()).href : imageUrl;
+  const source = artworkImageSource(imageUrl);
+  return source.startsWith("/") ? new URL(source, canonicalAppOrigin()).href : source;
 }

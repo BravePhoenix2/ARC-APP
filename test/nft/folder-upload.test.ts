@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const code = ts.transpileModule(readFileSync(new URL("../../components/CollectionFolderUpload.tsx", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
 const output = { exports: {} as { default: React.ComponentType<React.ComponentProps<typeof Harness>> } };
 const dependencies: Record<string, unknown> = {
-  "next/image": { __esModule: true, default: () => null },
+  "@/components/ArtworkImage": { __esModule: true, default: () => null },
   "@/lib/collectionImages": require("../../lib/collectionImages"),
   "@/lib/imageLimits": require("../../lib/imageLimits"),
 };

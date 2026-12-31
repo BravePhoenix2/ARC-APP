@@ -2,7 +2,7 @@
 
 import AiArtworkBadge from "@/components/AiArtworkBadge";
 import { artAiRejectionNote, hasAiImageSignals } from "@/lib/aiArtworkPolicy";
-import Image from "next/image";
+import Image from "@/components/ArtworkImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";

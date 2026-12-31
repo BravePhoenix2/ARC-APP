@@ -58,7 +58,7 @@ const tx = {
 const noop = () => null;
 const deps: Record<string, unknown> = {
   "next/link": { default: ({ children, ...props }: React.PropsWithChildren) => React.createElement("a", props, children), __esModule: true },
-  "next/image": { default: ({ fill: _fill, unoptimized: _unoptimized, ...props }: Record<string, unknown>) => React.createElement("img", props), __esModule: true },
+  "@/components/ArtworkImage": { default: ({ fill: _fill, unoptimized: _unoptimized, ...props }: Record<string, unknown>) => React.createElement("img", props), __esModule: true },
   "@/components/ReviewerOnly": { default: noop, __esModule: true },
   "@/components/TransactionStatus": { default: noop, __esModule: true },
   "@/components/PlatformFeeBreakdown": require("../../components/PlatformFeeBreakdown"),
