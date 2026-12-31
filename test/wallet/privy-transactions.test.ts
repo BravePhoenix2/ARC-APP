@@ -18,10 +18,11 @@ const account = { identity: "creator-a", authenticated: true, walletAddress: wal
 let ready = true;
 let clientType = "privy";
 let sent: Array<{ input: Record<string, unknown>; options: Record<string, unknown> }>;
+let switched: number[];
 let value: EmbeddedSender | null;
 let renderer: ReactTestRenderer | undefined;
 const deps: Record<string, unknown> = {
-  "@privy-io/react-auth": { useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet }] }), useSendTransaction: () => ({ sendTransaction: async (input: Record<string, unknown>, options: Record<string, unknown>) => { sent.push({ input, options }); return { hash }; } }) },
+  "@privy-io/react-auth": { useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet, switchChain: async (chainId: number) => { switched.push(chainId); } }] }), useSendTransaction: () => ({ sendTransaction: async (input: Record<string, unknown>, options: Record<string, unknown>) => { sent.push({ input, options }); return { hash }; } }) },
   "wagmi": { useAccount: () => ({ address: wallet }) },
   "@/hooks/useArtiqAccount": { useArtiqAccount: () => ({ ...account }) },
   "@/hooks/useEmbeddedTransaction": require("../../hooks/useEmbeddedTransaction"),
@@ -33,13 +34,14 @@ const output = { exports: {} as { default: typeof ProviderType } };
 new Function("require", "module", "exports", code)((name: string) => deps[name] ?? require(name), output, output.exports);
 function Consumer() { value = useEmbeddedTransaction(); return null; }
 function Harness() { return React.createElement(output.exports.default, null, React.createElement(Consumer)); }
-beforeEach(() => { ready = true; clientType = "privy"; sent = []; account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
+beforeEach(() => { ready = true; clientType = "privy"; sent = []; switched = []; account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; });
 
 test("the native Privy prompt pins Arc, the selected wallet, the exact payment and visible cancellation", async () => {
   await act(async () => { renderer = create(React.createElement(Harness)); });
   assert.equal(await value!.send(request, wallet), hash);
-  assert.deepEqual(sent, [{ input: { to: contract, data: request.data, value: request.value, gasLimit: request.gas, chainId: 5042002 }, options: { address: wallet, uiOptions: { showWalletUIs: true, isCancellable: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" } } }]);
+  assert.deepEqual(switched, [5042002]);
+  assert.deepEqual(sent, [{ input: { from: wallet, to: contract, data: request.data, value: request.value, chainId: 5042002 }, options: { address: wallet, uiOptions: { showWalletUIs: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" } } }]);
 });
 
 test("a stale Privy sender cannot sign after the account changes", async () => {

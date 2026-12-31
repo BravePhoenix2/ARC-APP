@@ -22,9 +22,13 @@ export default function PrivyTransactionProvider({ children }: { children: React
     if (!account.authenticated || account.walletAddress?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Sign in again to verify this Privy wallet.");
     if (transaction.chainId !== arcChain.id) throw new Error("Select Arc Testnet before continuing.");
     if (current.current.identity !== account.identity || current.current.address?.toLowerCase() !== wallet.toLowerCase() || current.current.verifiedWallet?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Your account or wallet changed. Return to the original wallet before continuing.");
-    const result = await sendTransaction({ to: transaction.to, data: transaction.data, value: transaction.value, gasLimit: transaction.gas, chainId: transaction.chainId }, {
+    // Keep this request identical to the standalone Privy flow that created the
+    // showcase contracts. Privy estimates gas for embedded wallets; passing a
+    // client-side gasLimit can make its approval modal close before rendering.
+    await embedded.switchChain(arcChain.id);
+    const result = await sendTransaction({ from: wallet, to: transaction.to, data: transaction.data, value: transaction.value, chainId: transaction.chainId }, {
       address: wallet,
-      uiOptions: { showWalletUIs: true, isCancellable: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" },
+      uiOptions: { showWalletUIs: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" },
     });
     return result.hash;
   }
