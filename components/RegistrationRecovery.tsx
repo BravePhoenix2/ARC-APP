@@ -5,12 +5,12 @@ import type { Hash } from "viem";
 import { arcChain } from "@/lib/arcConfig";
 
 export default function RegistrationRecovery({ operation, hash, busy, disabled, storageUnavailable, onRecover }: {
-  operation: "deployment" | "listing" | "mint update" | "whitelist update"; hash: Hash | null; busy: boolean; disabled: boolean; storageUnavailable: boolean;
+  operation: "deployment" | "listing" | "mint update" | "whitelist update" | "factory setup"; hash: Hash | null; busy: boolean; disabled: boolean; storageUnavailable: boolean;
   onRecover: (hash: string) => Promise<void>;
 }) {
   const [enteredHash, setEnteredHash] = useState<string | null>(null);
   const value = enteredHash ?? hash ?? "";
-  const transactionLabel = operation === "deployment" ? "Collection deployment" : operation === "listing" ? "Listing activation" : operation === "mint update" ? "Mint update" : "Whitelist update";
+  const transactionLabel = operation === "deployment" ? "Collection deployment" : operation === "listing" ? "Listing activation" : operation === "mint update" ? "Mint update" : operation === "factory setup" ? "Factory setup" : "Whitelist update";
   return <div className="mt-4 rounded-xl border border-[var(--border-soft)] p-4" aria-label={`Recover ${operation}`}>
     {hash && <><p className="text-xs font-semibold">A previous {operation} needs verification.</p><p className="mt-2 text-xs leading-6 text-[var(--muted-text)]">Check and save this transaction before sending another. Recovery never requests a wallet payment.</p><a className="mt-2 block break-all font-mono text-[10px] text-[#b55fbe] underline" href={`${arcChain.blockExplorers?.default.url}/tx/${hash}`} target="_blank" rel="noreferrer">View saved transaction ↗</a></>}
     {storageUnavailable && <p role="alert" className="mt-2 text-xs leading-6">This browser could not save the transaction locally. Keep its hash or explorer link so you can recover it after a refresh.</p>}

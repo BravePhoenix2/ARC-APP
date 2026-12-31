@@ -26,11 +26,11 @@ export default function CreatorMintControls({ deployed, supported, supply, minte
         <button className={button} disabled={busy}>Reduce collection supply</button>
       </form>}
       {deployed && !closed && !canClose && <p className="text-xs leading-6 text-[var(--muted-text)]">Closing becomes available when public minting opens. Guaranteed and FCFS wallets keep their full mint windows.</p>}
-      {deployed && !closed && canClose && (!confirmClose ? <button type="button" className="rounded-full border border-rose-400/40 px-4 py-3 text-xs font-semibold text-rose-600 disabled:opacity-40" disabled={busy} onClick={() => setConfirmClose(true)}>Close minting</button> : <div className="space-y-3 rounded-xl border border-rose-400/30 p-4">
-        <p className="text-xs leading-6">Closing ends minting permanently, including any remaining whitelist windows. Existing NFTs and creator withdrawals remain available.</p>
-        <div className="flex flex-wrap gap-3"><button type="button" className={button} disabled={busy} onClick={() => { setError(""); void onClose().catch((cause) => setError(cause instanceof Error ? cause.message : "Minting could not be closed.")); }}>Close minting permanently</button><button type="button" className="text-xs underline" disabled={busy} onClick={() => setConfirmClose(false)}>Keep minting open</button></div>
+      {deployed && !closed && canClose && (!confirmClose ? <button type="button" className="rounded-full border border-rose-400/40 px-4 py-3 text-xs font-semibold text-rose-600 disabled:opacity-40" disabled={busy} onClick={() => setConfirmClose(true)}>End mint &amp; open trading</button> : <div className="space-y-3 rounded-xl border border-rose-400/30 p-4">
+        <p className="text-xs leading-6">This permanently ends all mint phases, including remaining whitelist windows, even if the collection has not sold out. Holders of transferable NFTs can then list them for sale or accept offers. Soulbound NFTs remain non-transferable.</p>
+        <div className="flex flex-wrap gap-3"><button type="button" className={button} disabled={busy} onClick={() => { setError(""); void onClose().catch((cause) => setError(cause instanceof Error ? cause.message : "Minting could not be closed.")); }}>Confirm end mint &amp; open trading</button><button type="button" className="text-xs underline" disabled={busy} onClick={() => setConfirmClose(false)}>Keep minting open</button></div>
       </div>)}
-      {closed && <p role="status" className="text-xs font-semibold">Minting has been permanently closed by the creator.</p>}
+      {closed && <p role="status" className="text-xs font-semibold">Minting has been permanently closed by the creator. Trading is open for transferable NFTs.</p>}
     </>}
     {error && <p role="alert" className="text-xs text-rose-500">{error}</p>}
   </section>;

@@ -97,7 +97,7 @@ test("shows actual accrued and withdrawable fees without losing bigint precision
   assert.match(text, new RegExp(formatUnits(snapshots.get(factory)!.total, 18).replace(".", "\\.")));
   assert.match(text, /Available to withdraw/);
   assert.match(text, /Test USDC has no monetary value/);
-  assert.match(text, /5 test USDC collection creation fee directly to the platform wallet/);
+  assert.match(text, /2 test USDC collection creation fee directly to the platform wallet/);
   assert.match(text, /separate from the contract balances below/);
   assert.match(text, /2\.5/);
   assert.equal(withdrawalButtons().length, 3);

@@ -15,7 +15,7 @@ const owner = `0x${"1".repeat(40)}` as Address;
 const other = `0x${"2".repeat(40)}` as Address;
 const treasury = `0x${"3".repeat(40)}` as Address;
 const linkedWallet = `0x${"8".repeat(40)}` as Address;
-const fee = parseUnits("5", 18);
+const fee = parseUnits("2", 18);
 process.env.DATABASE_URL = `file:${join(directory, "payments.db")}`;
 process.env.ARTIQ_APP_ORIGIN = origin;
 process.env.NEXT_PUBLIC_ARC_CHAIN_ID = "5042002";
@@ -140,6 +140,18 @@ test("confirmed direct payment is stored once and retries do not read RPC or cha
   assert.equal(status.paid, true); assert.equal(status.requiresPayment, false); assert.equal(status.payment.txHash, hash);
   assert.equal((await route.POST(request(collection.id, { txHash: fixture(collection.id) }), context(collection.id))).status, 409);
   assert.equal(reads, before, "an already credited item never invites a replacement payment");
+});
+
+test("a previous 5 USDC payment remains valid credit after reducing the fee to 2 USDC", async () => {
+  const collection = await item();
+  const hash = fixture(collection.id, { value: parseUnits("5", 18) });
+  const response = await route.POST(request(collection.id, { txHash: hash }), context(collection.id));
+  assert.equal(response.status, 200);
+  const status = await response.json();
+  assert.equal(status.paid, true);
+  assert.equal(status.amount, parseUnits("2", 18).toString());
+  assert.equal(status.payment.amount, parseUnits("5", 18).toString());
+  assert.equal(status.requiresPayment, false);
 });
 
 test("one payment cannot be replayed for another collection and the data tag binds otherwise identical transfers", async () => {

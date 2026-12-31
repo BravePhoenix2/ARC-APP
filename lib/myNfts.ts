@@ -32,7 +32,7 @@ export async function loadMyNfts(
       await Promise.all(collections.slice(index, index + 4).map(async (item) => {
         try {
           const counts = await read(item, wallet);
-          if (counts.minted > BigInt(0)) items.push({ ...item, ...counts });
+          if (counts.minted > BigInt(0) || counts.balance > BigInt(0)) items.push({ ...item, ...counts });
         } catch { failed.push(item); }
       }));
     }

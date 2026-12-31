@@ -22,6 +22,7 @@ process.env.ARTIQ_APP_ORIGIN = canonicalOrigin;
 process.env.NEXT_PUBLIC_ARC_CHAIN_ID = "5042002";
 process.env.NEXT_PUBLIC_STUDIO_FACTORY_ADDRESS = factory;
 process.env.NEXT_PUBLIC_ART_MARKET_ADDRESS = market;
+process.env.FEE_RECIPIENT_ADDRESS = market;
 
 let db: typeof import("../../lib/prisma")["prisma"];
 let deployment: typeof import("../../app/api/items/[id]/deployment/route");
@@ -39,6 +40,7 @@ let emailUserId: string;
 let reads = 0;
 let restore: () => void;
 const receipts = new Map<string, Record<string, unknown>>();
+const transactions = new Map<string, Record<string, unknown>>();
 const settings = new Map<string, Record<string, unknown>>();
 const factoryEvent = parseAbi(["event CollectionCreated(address indexed creator,address indexed collection,uint8 standard,bool soulbound,string name,string symbol)"]);
 const listingEvent = parseAbi(["event ArtListed(uint256 indexed listingId,address indexed seller,bytes32 indexed artId,uint256 price)"]);
@@ -103,6 +105,7 @@ before(async () => {
   emailCookie = `artiq_email_session=${token}`;
   const { deploymentClient } = await import("../../lib/deploymentVerification");
   const originalReceipt = deploymentClient.getTransactionReceipt;
+  const originalTransaction = deploymentClient.getTransaction;
   const originalRead = deploymentClient.readContract;
   const originalChain = deploymentClient.getChainId;
   const originalBlock = deploymentClient.getBlock;
@@ -110,6 +113,7 @@ before(async () => {
     getChainId: async () => rpcChainId,
     getBlock: async () => ({ number: BigInt(1_000), timestamp: BigInt(Math.floor(Date.now() / 1000)) }),
     getTransactionReceipt: async ({ hash: txHash }: { hash: Hash }) => { reads++; const result = receipts.get(txHash); if (!result) throw new Error("Receipt not found"); return result; },
+    getTransaction: async ({ hash: txHash }: { hash: Hash }) => { reads++; const result = transactions.get(txHash); if (!result) throw new Error("Transaction not found"); return result; },
     readContract: async ({ address, functionName, args }: { address: Address; functionName: string; args?: unknown[] }) => {
       reads++;
       const key = functionName === "collectionCreator" ? String(args?.[0]).toLowerCase() : address.toLowerCase();
@@ -118,7 +122,7 @@ before(async () => {
       return result;
     },
   });
-  restore = () => Object.assign(deploymentClient, { getTransactionReceipt: originalReceipt, readContract: originalRead, getChainId: originalChain, getBlock: originalBlock });
+  restore = () => Object.assign(deploymentClient, { getTransactionReceipt: originalReceipt, getTransaction: originalTransaction, readContract: originalRead, getChainId: originalChain, getBlock: originalBlock });
   [deployment, artListing, detail, metadata, mintTime] = await Promise.all([
     import("../../app/api/items/[id]/deployment/route"), import("../../app/api/items/[id]/art-listing/route"),
     import("../../app/api/items/[id]/route"), import("../../app/api/items/[id]/metadata/route"),
@@ -580,11 +584,53 @@ async function mintPriceFixture(state: "unlocked" | "missing" | "frozen" | "depl
   return { item, plan, config, path, context, ownerRequest };
 }
 
-test("creators edit Ultimate and FCFS prices independently without changing the approved public price", async () => {
+test("creator setup binds only the current factory build, verified creator wallet and platform terms", async () => {
+  const setup = await import("../../app/api/items/[id]/factory-setup/route");
+  const artifacts = await import("../../lib/contracts/studio-deployments.json");
+  const item = await nft();
+  const newFactory = `0x${"7".repeat(40)}` as Address;
+  const context = { params: Promise.resolve({ id: item.id }) };
+  const path = `/api/items/${item.id}/factory-setup`;
+  const txHash = hash();
+  const previous = settings.get(factory);
+  settings.set(factory, { supportsMintSurcharge: true, mintSurchargeBps: BigInt(200), platformFeeBps: BigInt(250), feeRecipient: market });
+  const input = artifacts.default.ArticStudioFactory.bytecode + encodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "uint256" }], [market, BigInt(250), BigInt(200)]).slice(2);
+  transactions.set(txHash, { hash: txHash, from: owner, to: null, value: BigInt(0), input });
+  receipts.set(txHash, { transactionHash: txHash, status: "success", from: owner, to: null, contractAddress: newFactory });
+  try {
+    assert.equal((await setup.POST(request(path, { txHash }, "anonymous"), context)).status, 401);
+    assert.equal((await setup.POST(request(path, { txHash }, "other"), context)).status, 404);
+    assert.equal((await setup.POST(request(path, { txHash }, "owner", "https://attacker.example"), context)).status, 403);
+    for (const changes of [{ input: "0x6000" }, { from: other }, { to: market }, { value: BigInt(1) }]) {
+      const original = transactions.get(txHash)!;
+      transactions.set(txHash, { ...original, ...changes });
+      assert.equal((await setup.POST(request(path, { txHash }), context)).status, 400);
+      transactions.set(txHash, original);
+    }
+    const response = await setup.POST(request(path, { txHash }), context);
+    assert.equal(response.status, 200, JSON.stringify(await response.json()));
+    assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).deploymentFactory, newFactory);
+    assert.equal((await setup.POST(request(path, { txHash }), context)).status, 200, "verifying a confirmed setup is idempotent");
+    const prepared = await db.item.findUniqueOrThrow({ where: { id: item.id } });
+    const deploymentHash = collectionReceipt(prepared);
+    const receipt = receipts.get(deploymentHash)!;
+    receipts.set(deploymentHash, { ...receipt, to: newFactory, logs: (receipt.logs as Array<Record<string, unknown>>).map((log) => ({ ...log, address: newFactory })) });
+    settings.set(newFactory, { supportsMintSurcharge: true, mintSurchargeBps: BigInt(200), supportsMintPhases: false });
+    const deployed = await deployment.POST(request(`/api/items/${item.id}/deployment`, { txHash: deploymentHash }), context);
+    assert.equal(deployed.status, 200, JSON.stringify(await deployed.json()));
+    assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).deploymentFactory, newFactory);
+    assert.equal((await setup.POST(request(path, { txHash }), context)).status, 409, "a deployed collection cannot switch its factory");
+  } finally {
+    if (previous) settings.set(factory, previous); else settings.delete(factory);
+    settings.delete(newFactory);
+  }
+});
+
+test("creators edit Ultimate and FCFS prices independently without changing the public price", async () => {
   const access = await import("../../app/api/items/[id]/mint-access/route");
   const { item, plan, config, path, context, ownerRequest } = await mintPriceFixture();
   let expected = { ...config };
-  for (const [tier, key, price] of [["ULTIMATE", "ultimatePrice", "0.25"], ["FCFS", "fcfsPrice", "1.75"], ["ULTIMATE", "ultimatePrice", "0"], ["FCFS", "fcfsPrice", "3"]] as const) {
+  for (const [tier, key, price] of [["ULTIMATE", "ultimatePrice", "0.25"], ["FCFS", "fcfsPrice", "1.75"], ["ULTIMATE", "ultimatePrice", "0"], ["FCFS", "fcfsPrice", "2.5"]] as const) {
     const response = await access.POST(ownerRequest({ action: "price", tier, price, config: { ...config, publicLimit: 99 }, mintPriceUsdc: 999 }), context);
     assert.equal(response.status, 200, JSON.stringify(await response.json()));
     expected = { ...expected, [key]: price };
@@ -601,21 +647,96 @@ test("creators edit Ultimate and FCFS prices independently without changing the 
   assert.deepEqual(saved.plan.config, expected);
 });
 
+test("creators edit Public independently and collection details expose the saved price", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  const { item, plan, config, context, ownerRequest } = await mintPriceFixture();
+  for (const price of ["1.234567", "4", "1"]) {
+    const response = await access.POST(ownerRequest({ action: "price", tier: "PUBLIC", price, config: { ...config, publicLimit: 99 }, mintPriceUsdc: 999 }), context);
+    assert.equal(response.status, 200, JSON.stringify(await response.json()));
+    const current = await db.item.findUniqueOrThrow({ where: { id: item.id } });
+    const { updatedAt: _before, mintPriceUsdc: _oldPrice, ...before } = item;
+    const { updatedAt: _after, mintPriceUsdc: _newPrice, ...after } = current;
+    assert.equal(current.mintPriceUsdc, Number(price));
+    assert.ok(current.updatedAt > item.updatedAt, "price changes invalidate in-flight deployment verification");
+    assert.deepEqual(after, before, "only the public price and revision change");
+    assert.deepEqual(await db.mintAccessPlan.findUniqueOrThrow({ where: { itemId: item.id } }), plan);
+    const body = await (await detail.GET(request(`/api/items/${item.id}`, undefined, "anonymous"), context)).json();
+    assert.equal(body.item.mintPriceUsdc, Number(price));
+  }
+});
+
+test("public-only collections accept free and six-decimal prices without requiring phase settings", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  const { item, context, ownerRequest } = await mintPriceFixture("missing");
+  for (const price of ["0", "0.000001", "1.25", "1000000"]) {
+    const response = await access.POST(ownerRequest({ action: "price", tier: "PUBLIC", price }), context);
+    assert.equal(response.status, 200, JSON.stringify(await response.json()));
+    assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).mintPriceUsdc, Number(price));
+    assert.equal(await db.mintAccessPlan.findUnique({ where: { itemId: item.id } }), null);
+  }
+});
+
+test("deployment verification uses the edited Public price and rejects the previous price", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  const item = await nft();
+  const context = { params: Promise.resolve({ id: item.id }) };
+  const response = await access.POST(request(`/api/items/${item.id}/mint-access`, { action: "price", tier: "PUBLIC", price: "1.234567" }), context);
+  assert.equal(response.status, 200);
+  const staleHash = collectionReceipt(item);
+  assert.equal((await deployment.POST(request(`/api/items/${item.id}/deployment`, { txHash: staleHash }), context)).status, 400);
+  const updated = await db.item.findUniqueOrThrow({ where: { id: item.id } });
+  const currentHash = collectionReceipt(updated);
+  const registered = await deployment.POST(request(`/api/items/${item.id}/deployment`, { txHash: currentHash }), context);
+  assert.equal(registered.status, 200, JSON.stringify(await registered.json()));
+  assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).mintPriceUsdc, 1.234567);
+});
+
+test("phase setup saves Public and the whitelist prices atomically", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  for (const state of ["missing", "unlocked"] as const) {
+    const { item, config, context, ownerRequest } = await mintPriceFixture(state);
+    const updated = { ...config, ultimatePrice: "0.25", fcfsPrice: "0.5" };
+    const response = await access.POST(ownerRequest({ action: "configure", config: updated, publicPrice: "0.75" }), context);
+    assert.equal(response.status, 200, JSON.stringify(await response.json()));
+    assert.equal((await db.item.findUniqueOrThrow({ where: { id: item.id } })).mintPriceUsdc, 0.75);
+    assert.deepEqual((await db.mintAccessPlan.findUniqueOrThrow({ where: { itemId: item.id } })).config, updated);
+  }
+});
+
+test("invalid Public prices and phase settings leave both saved prices and configuration unchanged", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  const { item, plan, config, context, ownerRequest } = await mintPriceFixture();
+  for (const price of [1, null, "", "-1", "NaN", "1e-3", "0.1234567", "1000001", "0.499999"]) {
+    for (const action of ["price", "configure"]) {
+      const payload = action === "price" ? { action, tier: "PUBLIC", price } : { action, config, publicPrice: price };
+      const response = await access.POST(ownerRequest(payload), context);
+      assert.equal(response.status, 400, JSON.stringify({ payload, response: await response.json() }));
+    }
+  }
+  const response = await access.POST(ownerRequest({ action: "configure", config: { ...config, publicLimit: 99 }, publicPrice: "5" }), context);
+  assert.equal(response.status, 400);
+  assert.deepEqual(await db.item.findUniqueOrThrow({ where: { id: item.id } }), item);
+  assert.deepEqual(await db.mintAccessPlan.findUniqueOrThrow({ where: { itemId: item.id } }), plan);
+});
+
 test("phase price edits reject anonymous callers, other creators and foreign origins", async () => {
   const access = await import("../../app/api/items/[id]/mint-access/route");
   const { item, config, path, context, ownerRequest } = await mintPriceFixture();
-  const payload = { action: "price", tier: "ULTIMATE", price: "0" };
-  assert.equal((await access.POST(request(path, payload, "anonymous"), context)).status, 401);
-  assert.equal((await access.POST(request(path, payload, "other"), context)).status, 400);
-  assert.equal((await access.POST(ownerRequest(payload, "https://attacker.example"), context)).status, 403);
+  for (const tier of ["ULTIMATE", "PUBLIC"]) {
+    const payload = { action: "price", tier, price: "1" };
+    assert.equal((await access.POST(request(path, payload, "anonymous"), context)).status, 401);
+    assert.equal((await access.POST(request(path, payload, "other"), context)).status, 400);
+    assert.equal((await access.POST(ownerRequest(payload, "https://attacker.example"), context)).status, 403);
+  }
   assert.deepEqual((await db.mintAccessPlan.findUniqueOrThrow({ where: { itemId: item.id } })).config, config);
+  assert.deepEqual(await db.item.findUniqueOrThrow({ where: { id: item.id } }), item);
 });
 
 test("phase price edits reject invalid tiers, malformed amounts and prices below the guaranteed floor", async () => {
   const access = await import("../../app/api/items/[id]/mint-access/route");
   const { item, config, context, ownerRequest } = await mintPriceFixture();
   for (const payload of [
-    { tier: "PUBLIC", price: "1" }, { tier: "ultimate", price: "1" }, { price: "1" },
+    { tier: "public", price: "1" }, { tier: "ultimate", price: "1" }, { price: "1" },
     { tier: "ULTIMATE", price: 1 }, { tier: "ULTIMATE", price: "" }, { tier: "ULTIMATE", price: "-0.1" },
     { tier: "ULTIMATE", price: "NaN" }, { tier: "ULTIMATE", price: "1e-3" }, { tier: "FCFS", price: "0.1234567" },
     { tier: "ULTIMATE", price: "2.500001" }, { tier: "FCFS", price: "0.499999" }, { tier: "FCFS" },
@@ -637,6 +758,17 @@ test("phase prices require an existing unlocked and undeployed mint plan before 
     }
     assert.deepEqual(await db.mintAccessPlan.findUnique({ where: { itemId: item.id } }), plan);
     assert.deepEqual(await db.item.findUniqueOrThrow({ where: { id: item.id } }), item);
+  }
+});
+
+test("Public price changes are rejected after locking, deployment or the first mint phase opens", async () => {
+  const access = await import("../../app/api/items/[id]/mint-access/route");
+  for (const state of ["frozen", "deployed", "started"] as const) {
+    const { item, plan, context, ownerRequest } = await mintPriceFixture(state);
+    const response = await access.POST(ownerRequest({ action: "price", tier: "PUBLIC", price: "1.25" }), context);
+    assert.equal(response.status, 400, JSON.stringify({ state, response: await response.json() }));
+    assert.deepEqual(await db.item.findUniqueOrThrow({ where: { id: item.id } }), item);
+    assert.deepEqual(await db.mintAccessPlan.findUniqueOrThrow({ where: { itemId: item.id } }), plan);
   }
 });
 

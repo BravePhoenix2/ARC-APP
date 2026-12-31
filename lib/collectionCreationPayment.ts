@@ -1,7 +1,7 @@
 import { createPublicClient, getAddress, http, isAddress, toHex, zeroAddress, type Address, type Hash } from "viem";
 import { prisma } from "@/lib/prisma";
 import { arcChain } from "@/lib/arcConfig";
-import { COLLECTION_CREATION_FEE } from "@/lib/protocol";
+import { COLLECTION_CREATION_FEE, LEGACY_COLLECTION_CREATION_FEE } from "@/lib/protocol";
 import { COLLECTION_CREATION_FEE_CHAIN_ID, collectionCreationFeeData } from "@/lib/collectionCreationFee";
 
 export const collectionCreationPaymentClient = createPublicClient({
@@ -54,8 +54,8 @@ export async function recordCollectionCreationPayment(input: PaymentInput) {
   if (transaction.hash.toLowerCase() !== txHash || receipt.transactionHash.toLowerCase() !== txHash ||
       (transaction.chainId != null && transaction.chainId !== COLLECTION_CREATION_FEE_CHAIN_ID) || transaction.from.toLowerCase() !== payerWallet || receipt.from.toLowerCase() !== payerWallet ||
       transaction.to?.toLowerCase() !== recipientWallet || receipt.to?.toLowerCase() !== recipientWallet ||
-      transaction.value !== COLLECTION_CREATION_FEE || !paymentData.some((data) => transaction.input.toLowerCase() === data.toLowerCase())) {
-    throw new CollectionCreationPaymentError("The transaction must pay exactly 5 test USDC from your verified wallet to the platform wallet for this collection.");
+      (transaction.value !== COLLECTION_CREATION_FEE && transaction.value !== LEGACY_COLLECTION_CREATION_FEE) || !paymentData.some((data) => transaction.input.toLowerCase() === data.toLowerCase())) {
+    throw new CollectionCreationPaymentError("The transaction must pay 2 test USDC from your verified wallet to the platform wallet for this collection.");
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -72,7 +72,7 @@ export async function recordCollectionCreationPayment(input: PaymentInput) {
         if (current.contractAddress) throw new CollectionCreationPaymentError("This collection has already been created. No new creation payment is required.", 409);
         return tx.collectionCreationPayment.create({ data: {
           itemId, ownerUserId, txHash, payerWallet, recipientWallet,
-          chainId: COLLECTION_CREATION_FEE_CHAIN_ID, amount: COLLECTION_CREATION_FEE.toString(),
+          chainId: COLLECTION_CREATION_FEE_CHAIN_ID, amount: transaction.value.toString(),
         } });
       }, { isolationLevel: "Serializable" });
     } catch (error) {

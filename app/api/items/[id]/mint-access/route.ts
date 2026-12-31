@@ -9,6 +9,7 @@ import { limitedJson } from "@/lib/requestBody";
 import { collectionKey, guaranteedUltimateAllocation, MAX_MINT_ALLOWLIST_VERSIONS, mintTree, pendingMintAllowlist, publicMintConfig, stagedMintAllowlists, tierNumber, validateMintConfig, type MintAllowlistWallet, type MintPhaseConfig, type PendingMintAllowlist } from "@/lib/mintAccess";
 import { publicItemWhere } from "@/lib/publicCatalog";
 import { managedAllowlistState, MintManagementError, verifyAllowlistUpdate, verifyMintManagement } from "@/lib/mintManagement";
+import { usdcAmount } from "@/lib/protocol";
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 async function handleGET(request: NextRequest, { params: routeParams }: { params: Promise<{ id: string }> }) {
@@ -156,14 +157,23 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
       }
       if (item.creatorId !== session.userId) throw new InputValidationError("Only the creator can manage mint access.");
       // Touch the item inside the same transaction, invalidating in-flight deployment verification.
-      await tx.item.update({ where: { id: item.id }, data: { updatedAt: new Date() } });
+      const updatedAt = new Date(Math.max(Date.now(), item.updatedAt.getTime() + 1));
+      const changed = await tx.item.updateMany({ where: { id: item.id, creatorId: session.userId, contractAddress: null, updatedAt: item.updatedAt }, data: { updatedAt } });
+      if (changed.count !== 1) throw new InputValidationError("Collection settings changed while saving. Refresh before trying again.");
       if (input.action === "configure") {
-        const config = validateMintConfig(input.config, item.maxPerWallet ?? item.maxSupply ?? 1, item.mintPriceUsdc ?? 0);
+        const publicPrice = input.publicPrice === undefined ? item.mintPriceUsdc ?? 0 : validatedPublicPrice(input.publicPrice);
+        const config = validateMintConfig(input.config, item.maxPerWallet ?? item.maxSupply ?? 1, publicPrice);
         await tx.mintAccessPlan.upsert({ where: { itemId: item.id }, create: { itemId: item.id, config }, update: { config } });
-        await tx.item.update({ where: { id: item.id }, data: { mintStartTime: new Date(config.ultimateStart), status: "UPCOMING" } });
+        await tx.item.update({ where: { id: item.id }, data: { updatedAt, mintPriceUsdc: publicPrice, mintStartTime: new Date(config.ultimateStart), status: "UPCOMING" } });
       } else if (input.action === "price") {
+        if (input.tier === "PUBLIC") {
+          const publicPrice = validatedPublicPrice(input.price);
+          if (plan) validateMintConfig(plan.config, item.maxPerWallet ?? item.maxSupply ?? 1, publicPrice);
+          await tx.item.update({ where: { id: item.id }, data: { updatedAt, mintPriceUsdc: publicPrice } });
+          return;
+        }
         if (!plan) throw new InputValidationError("Save the phase settings first.");
-        if (input.tier !== "ULTIMATE" && input.tier !== "FCFS") throw new InputValidationError("Choose Ultimate or FCFS to edit its price.");
+        if (input.tier !== "ULTIMATE" && input.tier !== "FCFS") throw new InputValidationError("Choose Guaranteed, FCFS, or Public to edit its price.");
         const priceKey = input.tier === "ULTIMATE" ? "ultimatePrice" : "fcfsPrice";
         const config = validateMintConfig({ ...(plan.config as MintPhaseConfig), [priceKey]: input.price }, item.maxPerWallet ?? item.maxSupply ?? 1, item.mintPriceUsdc ?? 0);
         await tx.mintAccessPlan.update({ where: { id: plan.id }, data: { config } });
@@ -183,6 +193,12 @@ async function handlePOST(request: NextRequest, { params: routeParams }: { param
     });
     return json({ saved: true });
   } catch (error) { const failure = clientFailure(error, "Could not update mint access. Please retry shortly."); return json({ error: failure.message }, failure.status); }
+}
+
+function validatedPublicPrice(value: unknown): number {
+  if (typeof value !== "string") throw new InputValidationError("Provide the public mint price in USDC.");
+  usdcAmount(value, true);
+  return Number(value);
 }
 
 function assignedWallets(input: Record<string, unknown>, entries: MintAllowlistWallet[]): MintAllowlistWallet[] {

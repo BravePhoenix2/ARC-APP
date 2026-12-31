@@ -212,6 +212,22 @@ export function useCollectionCreationPayment(itemId: string, enabled: boolean, c
     finally { active.current = false; if (mounted.current) setBusy(false); if (isCurrent()) setFeedback((previous) => ({ ...previous, busy: false })); }
   }
 
+  async function resetCancelledRequest() {
+    if (active.current || recovery.record) return;
+    active.current = true;
+    setBusy(true);
+    try {
+      const checked = await query.refetch();
+      if (checked.isError || !checked.data) throw new Error("Payment status could not be checked. Retry before starting another request.");
+      if (!isCurrent()) return;
+      // The UI requires explicit confirmation that the wallet request was
+      // cancelled. No transfer is sent by clearing this local request marker.
+      markRequest(false);
+      setError("");
+    } catch (error) { setError(error instanceof Error ? error.message : "Payment status could not be checked."); }
+    finally { active.current = false; if (mounted.current) setBusy(false); }
+  }
+
   return {
     ...query, paid: query.data?.paid === true,
     busy,
@@ -219,6 +235,6 @@ export function useCollectionCreationPayment(itemId: string, enabled: boolean, c
     hash: feedback.scope === scope ? feedback.hash : null,
     requestPending: request.key === requestKey && request.pending,
     requestStorageUnavailable: request.key === requestKey && request.storageUnavailable,
-    recovery, pay, recover,
+    recovery, pay, recover, resetCancelledRequest,
   };
 }

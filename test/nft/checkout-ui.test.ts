@@ -68,6 +68,8 @@ const deps: Record<string, unknown> = {
   "@/components/ShareItemButton": { default: noop, __esModule: true },
   "@/components/CreatorLink": { default: noop, __esModule: true },
   "@/components/MintAccessPanel": { default: noop, __esModule: true },
+  "@/components/NftTrading": { default: noop, __esModule: true },
+  "@/components/CollectionFactorySetup": { default: () => React.createElement("p", null, "Enable mint controls and NFT trading"), __esModule: true },
   "@/hooks/useMintAccess": { useMintAccess: () => ({ data: mintAccess, refetch: async () => {}, saveAsync: async (input: Record<string, unknown>) => { accessActions.push(input); if (accessSaveFailure) throw new Error("The confirmed mint update could not be saved. Retry verification."); } }) },
   "@/lib/mintAccess": require("../../lib/mintAccess"),
   "@/components/CollectionImageGallery": { default: noop, __esModule: true },
@@ -271,7 +273,7 @@ test("a verified legacy factory accepts direct payment credit and creates withou
   creationPayment.paid = false;
   Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true;
   await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
-  const pay = renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 5 test USDC creation fee")!;
+  const pay = renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 2 test USDC creation fee")!;
   assert.equal(pay.props.disabled, false);
   await act(async () => pay.props.onClick()); assert.equal(creationFeeRequests, 1);
   creationPayment.paid = true;
@@ -288,7 +290,7 @@ test("an RPC failure blocks payment and creation even when a prior surcharge res
   Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true;
   tx.client = { readContract: async () => { throw new Error("Arc RPC unavailable"); }, getTransactionReceipt: async () => ({ from: wallet, to: market, status: "success" }) };
   await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
-  assert.equal(renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 5 test USDC creation fee")!.props.disabled, true);
+  assert.equal(renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 2 test USDC creation fee")!.props.disabled, true);
   await assert.rejects(queryFunctions.get("factory-mint-surcharge")!(), /Arc RPC unavailable/);
   creationPayment.paid = true;
   await act(async () => renderer!.update(React.createElement(CollectionDetail, { id: item.id })));
@@ -307,17 +309,31 @@ test("an older factory pauses phased creation before requesting the collection c
     ultimateLimit: 1, fcfsLimit: 1, publicLimit: 1, ultimatePrice: "1", fcfsPrice: "2",
   } };
   await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
-  const pay = renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 5 test USDC creation fee")!;
+  const pay = renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 2 test USDC creation fee")!;
   const deploy = () => renderer!.root.findAllByType("button").find((node) => node.props.children === "Create collection")!;
   assert.equal(pay.props.disabled, true, "a creator must not pay for phases the configured factory cannot deploy");
   assert.equal(deploy().props.disabled, true);
   assert.equal(creationFeeRequests, 0);
-  assert.match(JSON.stringify(renderer!.toJSON()), /Creation is paused until the platform enables them/);
+  assert.match(JSON.stringify(renderer!.toJSON()), /Enable mint controls and NFT trading/);
   creationPayment.paid = true;
   await act(async () => renderer!.update(React.createElement(CollectionDetail, { id: item.id })));
   await act(async () => { deploy().props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.equal(lastWrite, undefined, "even an existing fee credit cannot bypass the management capability check");
-  assert.match(tx.error, /updated mint controls/);
+  assert.match(tx.error, /Enable the current collection controls/);
+});
+
+for (const expired of [false, true]) test(`invalid saved phase settings block new payments and creation (${expired ? "expired schedule" : "unordered prices"})`, async () => {
+  item.contractAddress = null; isOwner = true; creationPayment.paid = false;
+  Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true;
+  mintAccess.plan = { root: hash, frozenAt: new Date().toISOString(), config: {
+    ultimateStart: expired ? "2020-01-01T10:00:00Z" : "2099-01-01T10:00:00Z", fcfsStart: expired ? "2020-01-01T11:00:00Z" : "2099-01-01T11:00:00Z", publicStart: expired ? "2020-01-01T12:00:00Z" : "2099-01-01T12:00:00Z",
+    ultimateLimit: 1, fcfsLimit: 1, publicLimit: 1, ultimatePrice: "1", fcfsPrice: expired ? "2" : "26",
+  } };
+  await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
+  assert.equal(renderer!.root.findAllByType("button").find((node) => node.props.children === "Pay 2 test USDC creation fee")!.props.disabled, true);
+  assert.equal(renderer!.root.findAllByType("button").find((node) => node.props.children === "Create collection")!.props.disabled, true);
+  assert.match(JSON.stringify(renderer!.toJSON()), /Unlock setup and update the phase settings/);
+  assert.equal(payments, 0); assert.equal(creationFeeRequests, 0);
 });
 
 for (const kind of ["COLLECTIBLE", "EDITION", "SOULBOUND", "MEMBERSHIP"]) {
@@ -331,7 +347,7 @@ for (const kind of ["COLLECTIBLE", "EDITION", "SOULBOUND", "MEMBERSHIP"]) {
     } };
     await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
     const disclosure = renderer!.root.findByProps({ "aria-label": "Collection creation fee" });
-    assert.ok(disclosure.findAllByType("span").some((node) => node.children.includes("5 test USDC")));
+    assert.ok(disclosure.findAllByType("span").some((node) => node.children.includes("2 test USDC")));
     assert.match(JSON.stringify(renderer!.toJSON()), /Network gas is separate/);
     assert.doesNotMatch(JSON.stringify(renderer!.toJSON()), /Approved · awaiting/);
     const deploy = renderer!.root.findAllByType("button").find((node) => node.props.children === "Create collection")!;
@@ -354,7 +370,7 @@ for (const failed of [false, true]) test(`collection creation is blocked without
   assert.equal(deploy.props.disabled, true);
   await act(async () => { deploy.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.equal(lastWrite, undefined);
-  assert.match(tx.error, /Pay and verify the 5 test USDC creation fee/);
+  assert.match(tx.error, /Pay and verify the 2 test USDC creation fee/);
 });
 
 test("an unavailable creation fee does not block minting an already deployed collection", async () => {
@@ -424,12 +440,12 @@ test("creator controls preserve outstanding Guaranteed supply and the announced 
   const supplyInput = () => renderer!.root.findByProps({ "aria-label": "New total supply" });
   assert.equal(supplyInput().props.min, 6, "two minted tokens plus four outstanding Guaranteed tokens remain backed");
   assert.equal(supplyInput().props.max, 9, "the creator can only reduce the existing supply");
-  assert.equal(renderer!.root.findAllByType("button").some((node) => node.props.children === "Close minting"), false);
+  assert.equal(renderer!.root.findAllByType("button").some((node) => node.props.children === "End mint & open trading"), false);
   assert.match(JSON.stringify(renderer!.toJSON()), /Guaranteed and FCFS wallets keep their full mint windows/);
   state.phase = 2;
   await act(async () => renderer!.update(React.createElement(CollectionDetail, { id: item.id })));
   assert.equal(supplyInput().props.min, 2, "unclaimed Guaranteed tokens are released when FCFS opens");
-  assert.equal(renderer!.root.findAllByType("button").some((node) => node.props.children === "Close minting"), false);
+  assert.equal(renderer!.root.findAllByType("button").some((node) => node.props.children === "End mint & open trading"), false);
 });
 
 test("closing public minting requires explicit confirmation and preserves a retryable failed save", async () => {
@@ -440,13 +456,13 @@ test("closing public minting requires explicit confirmation and preserves a retr
   accessSaveFailure = true;
   await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
   const findButton = (label: string) => renderer!.root.findAllByType("button").find((node) => node.props.children === label)!;
-  await act(async () => findButton("Close minting").props.onClick());
+  await act(async () => findButton("End mint & open trading").props.onClick());
   assert.equal(payments, 0, "opening the confirmation must not request a signature");
   await act(async () => findButton("Keep minting open").props.onClick());
   assert.equal(payments, 0, "cancelling keeps public minting open");
-  await act(async () => findButton("Close minting").props.onClick());
+  await act(async () => findButton("End mint & open trading").props.onClick());
   await act(async () => {
-    findButton("Close minting permanently").props.onClick();
+    findButton("Confirm end mint & open trading").props.onClick();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   assert.equal(payments, 1);

@@ -93,10 +93,10 @@ test("creator images reject more than 4 MiB before upload and accept the boundar
   assert.equal(uploads, 1); assert.doesNotMatch(visibleText(), /4 MB or smaller/);
 });
 
-test("NFT details go straight to collection setup and disclose the later 5 test USDC wallet fee", async () => {
+test("NFT details go straight to collection setup and disclose the later 2 test USDC wallet fee", async () => {
   await render();
   assert.match(visibleText(), /without reviewer approval/);
-  assert.match(visibleText(), /one-time 5 test USDC creation fee directly to the platform wallet/);
+  assert.match(visibleText(), /one-time 2 test USDC creation fee directly to the platform wallet/);
   assert.match(visibleText(), /Continue to collection setup/);
   assert.doesNotMatch(visibleText(), /Submit for review/);
   await fillDetails(); await nftImage(); await submit();
@@ -144,7 +144,7 @@ test("ART BAZZAR keeps human review and does not use the NFT creation fee or red
   responseStatus = "PENDING"; includeItemId = false;
   await render("WEB2_ART"); await fillDetails();
   assert.match(visibleText(), /Submit for review/);
-  assert.doesNotMatch(visibleText(), /one-time 5 test USDC creation fee/);
+  assert.doesNotMatch(visibleText(), /one-time 2 test USDC creation fee/);
   await fill("creation-process", "I drew the original artwork by hand with ink and paper.");
   await act(async () => renderer!.root.findByProps({ id: "human-made-declaration" }).props.onChange({ target: { checked: true } }));
   await act(async () => { await renderer!.root.findByProps({ id: "art-image" }).props.onChange({ target: { files: [new File([png], "painting.png", { type: "image/png" })] } }); });

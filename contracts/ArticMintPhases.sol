@@ -43,7 +43,7 @@ abstract contract ArticMintPhases is Ownable {
             || uint256(config.publicStart) != uint256(config.fcfsStart) + 1 hours
             || config.ultimateLimit == 0 || config.fcfsLimit == 0 || config.publicLimit == 0
             || config.ultimateLimit > walletCap || config.fcfsLimit > walletCap || config.publicLimit > walletCap
-            || config.ultimatePrice > publicPrice || config.fcfsPrice < config.ultimatePrice
+            || config.fcfsPrice > publicPrice || config.fcfsPrice < config.ultimatePrice
             || allocation > maxSupply) revert InvalidPhases();
         mintPhases = config;
         guaranteedAllocation = allocation;
@@ -51,6 +51,7 @@ abstract contract ArticMintPhases is Ownable {
     }
 
     function supportsMintManagement() external pure returns (bool) { return true; }
+    function supportsEarlyMintClose() external pure returns (bool) { return true; }
 
     function _mintOpeningTime() internal view virtual returns (uint256);
 
@@ -76,10 +77,9 @@ abstract contract ArticMintPhases is Ownable {
         emit MaxSupplyReduced(previous, supply);
     }
 
-    /// @notice Public minting has no time limit; the owner can permanently close it.
+    /// @notice The owner can end any mint phase early and release minted tokens for trading.
     function closeMinting() external onlyOwner {
         if (mintClosed) revert MintingIsClosed();
-        if (block.timestamp < _mintOpeningTime() || (phasesEnabled && currentMintPhase() != 3)) revert PhaseNotOpen();
         mintClosed = true;
         emit MintingClosed();
     }

@@ -46,7 +46,7 @@ const HOW_IT_WORKS = [
   {
     step: "02",
     title: "Browse or mint",
-    description: "Explore Testnet drops or create your collection without reviewer approval for 5 test USDC plus gas.",
+    description: "Explore Testnet drops or create your collection without reviewer approval for 2 test USDC plus gas.",
   },
   {
     step: "03",

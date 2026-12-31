@@ -114,7 +114,7 @@ Vercel's build generates its own PostgreSQL client. Validate a database backup r
 
 ## 4. Confirm protocol and metadata behavior
 
-The separate **5 test USDC collection creation fee** goes directly to the platform wallet and is verified by the app before attaching a new collection deployment. Confirmed credit survives deployment/API retries. Existing deployed collections owe no retroactive fee; gas is separate.
+The separate **2 test USDC collection creation fee** goes directly to the platform wallet and is verified by the app before attaching a new collection deployment. Confirmed credit survives deployment/API retries. Existing deployed collections owe no retroactive fee; gas is separate.
 
 A verified legacy factory can remain in use: its mint/sale platform commission and buyer surcharge are zero. Do not advertise the new commission rates until compatible contracts and their immutable fee terms are verified. A temporary RPC failure must not be treated as proof of legacy terms. Digital/physical asset auctions remain unavailable on a legacy house without that capability; keep those actions disabled. Retain old houses for NFT claims, refunds and rewards.
 
@@ -140,7 +140,7 @@ Neither scheduled endpoint deletes uploaded artwork. Upload removal remains a se
 - [ ] Run `npm audit --omit=dev` and resolve or document exposure and mitigation for its current findings. Counts from previous reports are not current release evidence. Do not apply unreviewed automatic major-version downgrades.
 - [ ] Verify the permanent HTTPS domain, email/external-wallet login, linked-wallet selection, refresh, logout and reviewer restrictions on the hosted deployment.
 - [ ] Confirm migrated payment/schema records, private upload authorization, successful image reads, trusted ingress and shared quotas across function instances.
-- [ ] Complete a hosted flow: save NFT setup → pay **5 test USDC** → verify payment → create collection → mint from a second wallet → refresh and confirm ownership, catalog state and creator balances.
+- [ ] Complete a hosted flow: save NFT setup → pay **2 test USDC** → verify payment → create collection → mint from a second wallet → refresh and confirm ownership, catalog state and creator balances.
 - [ ] Exercise rejected signatures, wrong network, insufficient funds, reverted transactions, and a confirmed fee/deployment followed by an API failure. Refresh and recover using the saved hash without another payment or collection deployment.
 - [ ] Verify actual immutable commission terms and withdrawals for every enabled payment flow; legacy zero-commission deployments must display their real terms. Keep unavailable asset-auction actions disabled.
 - [ ] Verify ART BAZZAR upload/screening/manual review, mobile/desktop flows, support contact and visible Testnet labels.

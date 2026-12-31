@@ -10,8 +10,8 @@ import type { MintAccessData } from "../../hooks/useMintAccess";
 import type { MintPhaseConfig } from "../../lib/mintAccess";
 
 type PanelProps = React.ComponentProps<typeof MintAccessPanelComponent>;
-type PriceChange = { action: "price"; tier: "ULTIMATE" | "FCFS"; price: string };
-type Change = PriceChange | { action: "disable" } | { action: "freeze" } | { action: "unfreeze" } | { action: "discard-allowlist" } | { action: "configure"; config: MintPhaseConfig } | { action: "assign"; tier: string; wallets: string[] };
+type PriceChange = { action: "price"; tier: "ULTIMATE" | "FCFS" | "PUBLIC"; price: string };
+type Change = PriceChange | { action: "disable" } | { action: "freeze" } | { action: "unfreeze" } | { action: "discard-allowlist" } | { action: "configure"; config: MintPhaseConfig; publicPrice: string } | { action: "assign"; tier: string; wallets: string[] };
 type Options = { isOwner?: boolean; deployed?: boolean; frozen?: boolean; supportsManagement?: boolean; managementBusy?: boolean; deploymentPending?: boolean; publicPrice?: number };
 const require = createRequire(import.meta.url);
 const publicPrice = 3;
@@ -37,6 +37,7 @@ new Function("require", "module", "exports", code)((name: string) => dependencie
 const MintAccessPanel = output.exports.default;
 
 function Harness({ isOwner = true, deployed = false, frozen = false, supportsManagement = false, managementBusy = false, deploymentPending = false, publicPrice: collectionPrice = publicPrice }: Options) {
+  const [savedPublicPrice, setSavedPublicPrice] = useState(collectionPrice);
   const [data, setData] = useState<MintAccessData>(() => ({
     ...persisted,
     plan: persisted.plan && { ...persisted.plan, frozenAt: frozen ? "2026-10-23T12:00:00.000Z" : null },
@@ -46,8 +47,8 @@ function Harness({ isOwner = true, deployed = false, frozen = false, supportsMan
   const access = {
     data, isLoading: false, isError: false, error: null, saving, saveError,
     save: (input: Change, options?: { onSuccess?: () => void }) => {
-      assert.ok(data.plan);
-      const plan = data.plan;
+      assert.ok(data.plan || (input.action === "price" && input.tier === "PUBLIC"));
+      const plan = data.plan!;
       changes.push(input);
       setSaving(true);
       const complete = () => {
@@ -56,7 +57,10 @@ function Harness({ isOwner = true, deployed = false, frozen = false, supportsMan
         setSaveError(undefined);
         if (input.action === "disable") persisted = { plan: null };
         else if (input.action === "unfreeze") persisted = { ...data, plan: { ...plan, frozenAt: null, root: null } };
-        else if (input.action === "configure") persisted = { ...data, plan: { ...plan, config: input.config } };
+        else if (input.action === "configure") {
+          persisted = { ...data, plan: { ...plan, config: input.config } };
+          setSavedPublicPrice(Number(input.publicPrice));
+        }
         else if (input.action === "discard-allowlist") persisted = { ...data, pendingUpdate: null };
         else if (input.action === "assign") {
           const entries = [...(data.pendingUpdate?.entries ?? data.entries ?? [])];
@@ -69,7 +73,10 @@ function Harness({ isOwner = true, deployed = false, frozen = false, supportsMan
             ? { ...data, pendingUpdate: { root: `0x${"a".repeat(64)}`, guaranteedAllocation: entries.filter((entry) => entry.tier === "ULTIMATE").length * plan.config.ultimateLimit, entries } }
             : { ...data, entries };
         } else if (input.action === "freeze") persisted = { ...data, plan: { ...plan, frozenAt: new Date().toISOString() } };
-        else {
+        else if (input.tier === "PUBLIC") {
+          persisted = data;
+          setSavedPublicPrice(Number(input.price));
+        } else {
           assert.ok(input.tier === "ULTIMATE" || input.tier === "FCFS");
           const key = input.tier === "ULTIMATE" ? "ultimatePrice" : "fcfsPrice";
           persisted = { ...data, plan: { ...plan, config: { ...plan.config, [key]: input.price } } };
@@ -81,7 +88,7 @@ function Harness({ isOwner = true, deployed = false, frozen = false, supportsMan
       else complete();
     },
   } as unknown as PanelProps["access"];
-  return React.createElement(MintAccessPanel, { access, isOwner, deployed, supportsManagement, managementBusy, deploymentPending, walletCap: 4, publicPrice: collectionPrice, onChange: () => { refreshes++; }, onPublishAllowlist: async (pending) => {
+  return React.createElement(MintAccessPanel, { access, isOwner, deployed, supportsManagement, managementBusy, deploymentPending, walletCap: 4, publicPrice: savedPublicPrice, onChange: () => { refreshes++; }, onPublishAllowlist: async (pending) => {
     publishedUpdates.push(pending);
     if (publishFailure) throw new Error("The confirmed whitelist transaction could not be saved. Retry verification.");
     setData((value) => ({ ...value, entries: value.pendingUpdate?.entries, pendingUpdate: null }));
@@ -107,10 +114,10 @@ afterEach(async () => { await act(async () => renderer?.unmount()); renderer = u
 async function render(options: Options = {}) {
   await act(async () => { renderer = create(React.createElement(Harness, options)); });
 }
-function editButton(tier: "Guaranteed" | "FCFS") {
+function editButton(tier: "Guaranteed" | "FCFS" | "Public") {
   return renderer!.root.findAllByType("button").find((node) => node.props["aria-label"] === `Edit ${tier} price`);
 }
-function priceForm(tier: "Guaranteed" | "FCFS") {
+function priceForm(tier: "Guaranteed" | "FCFS" | "Public") {
   return renderer!.root.findAllByType("form").find((node) => node.props["aria-label"] === `Edit ${tier} price`);
 }
 function buttonWithText(label: string) {
@@ -123,7 +130,7 @@ function visibleText(node: ReactTestRendererJSON | ReactTestRendererJSON[] | str
   if (Array.isArray(node)) return node.map(visibleText).join("");
   return node?.children?.map((child) => visibleText(child)).join("") ?? "";
 }
-async function openPrice(tier: "Guaranteed" | "FCFS") {
+async function openPrice(tier: "Guaranteed" | "FCFS" | "Public") {
   const button = editButton(tier);
   assert.ok(button, `Missing ${tier} price editor`);
   await act(async () => button.props.onClick());
@@ -157,8 +164,7 @@ test("creators save each phase price independently and reopen the persisted valu
     assert.equal(reopened.findByType("input").props.value, value, "reopening uses the saved price");
   }
   assert.equal(changes.length, 2);
-  assert.equal(renderer!.root.findAllByType("button").some((node) => /Edit Public price/i.test(node.props["aria-label"] ?? "")), false);
-  assert.equal(renderer!.root.findAllByType("input").some((node) => node.props.name === "publicPrice" && !node.props.readOnly), false);
+  assert.ok(editButton("Public"));
   assert.match(visibleText(), /3 USDC/, "Public still displays the collection's main price");
 });
 
@@ -184,15 +190,78 @@ test("creators must save or cancel a price draft before locking the allowlist", 
   assert.equal((await openPrice("Guaranteed")).findByType("input").props.value, "0.75", "cancelled input cannot replace the saved price");
 });
 
-test("full phase settings must be closed before locking and keep Public pricing read-only", async () => {
+test("Public price saves independently, refreshes the displayed price and reopens its saved value", async () => {
+  await render();
+  const originalConfig = { ...persisted.plan!.config };
+  const form = await openPrice("Public");
+  const input = form.findByType("input");
+  assert.equal(input.props.value, "3");
+  assert.equal(input.props.min, "2");
+  assert.equal(input.props.step, "0.000001");
+  await act(async () => input.props.onChange({ target: { value: "2.234567" } }));
+  assert.equal(buttonWithText("Lock allowlist for deployment").props.disabled, true);
+  await act(async () => priceForm("Public")!.props.onSubmit({ preventDefault() {} }));
+  assert.deepEqual(changes, [{ action: "price", tier: "PUBLIC", price: "2.234567" }]);
+  assert.deepEqual(persisted.plan!.config, originalConfig);
+  assert.equal(priceForm("Public"), undefined);
+  assert.match(visibleText(), /2\.234567 USDC/);
+  assert.equal(refreshes, 1);
+  assert.equal((await openPrice("Public")).findByType("input").props.value, "2.234567");
+});
+
+test("public-only collections can edit their price without creating an allowlist", async () => {
+  persisted = { plan: null };
+  await render();
+  const form = await openPrice("Public");
+  assert.equal(form.findByType("input").props.min, "0");
+  await act(async () => form.findByType("input").props.onChange({ target: { value: "0" } }));
+  await act(async () => priceForm("Public")!.props.onSubmit({ preventDefault() {} }));
+  assert.deepEqual(changes, [{ action: "price", tier: "PUBLIC", price: "0" }]);
+  assert.equal(persisted.plan, null);
+  assert.match(visibleText(), /Public mint price · 0 USDC/);
+  assert.equal((await openPrice("Public")).findByType("input").props.value, "0");
+});
+
+test("a failed Public price save keeps the draft available for retry", async () => {
+  await render();
+  const form = await openPrice("Public");
+  await act(async () => form.findByType("input").props.onChange({ target: { value: "1.5" } }));
+  saveFailure = true;
+  await act(async () => priceForm("Public")!.props.onSubmit({ preventDefault() {} }));
+  assert.match(visibleText(), /3 USDC/);
+  assert.equal(priceForm("Public")!.findByType("input").props.value, "1.5");
+  assert.equal(refreshes, 0);
+  saveFailure = false;
+  await act(async () => priceForm("Public")!.props.onSubmit({ preventDefault() {} }));
+  assert.equal(priceForm("Public"), undefined);
+  assert.match(visibleText(), /1\.5 USDC/);
+  assert.equal(refreshes, 1);
+});
+
+test("a pending deployment blocks Public price changes", async () => {
+  await render();
+  const form = await openPrice("Public");
+  await act(async () => form.findByType("input").props.onChange({ target: { value: "1.5" } }));
+  await act(async () => renderer!.update(React.createElement(Harness, { deploymentPending: true })));
+  assert.equal(priceForm("Public")!.findByType("input").props.disabled, true);
+  assert.equal(buttonWithText("Save Public price").props.disabled, true);
+  await act(async () => priceForm("Public")!.props.onSubmit({ preventDefault() {} }));
+  assert.deepEqual(changes, []);
+});
+
+test("full phase settings must be closed before locking and allow Public pricing changes", async () => {
   await render();
   await act(async () => buttonWithText("Edit phase settings").props.onClick());
   assert.equal(buttonWithText("Lock allowlist for deployment").props.disabled, true);
   assert.equal(renderer!.root.findByProps({ "aria-label": "Guaranteed price in USDC" }).props.value, "1");
   assert.equal(renderer!.root.findByProps({ "aria-label": "FCFS price in USDC" }).props.value, "2");
   const publicInput = renderer!.root.findByProps({ "aria-label": "Public price in USDC" });
-  assert.equal(publicInput.props.readOnly, true);
-  assert.equal(publicInput.props.value, publicPrice);
+  assert.ok(!publicInput.props.readOnly);
+  assert.equal(publicInput.props.name, "publicPrice");
+  assert.equal(publicInput.props.value, String(publicPrice));
+  await act(async () => publicInput.props.onChange({ target: { value: "1.25" } }));
+  assert.equal(renderer!.root.findByProps({ "aria-label": "Public price in USDC" }).props.value, "1.25");
+  assert.equal(renderer!.root.findByProps({ "aria-label": "Guaranteed price in USDC" }).props.max, 1.25);
   await act(async () => buttonWithText("Cancel phase settings").props.onClick());
   assert.equal(buttonWithText("Lock allowlist for deployment").props.disabled, false);
   assert.equal(renderer!.root.findAllByType("form").length, 0);
@@ -235,6 +304,7 @@ for (const editor of ["price", "phase settings"] as const) {
     assert.equal(renderer!.root.findAllByType("form").length, 0, "removed phases cannot leave an editor open");
     assert.equal(editButton("Guaranteed"), undefined);
     assert.equal(editButton("FCFS"), undefined);
+    assert.ok(editButton("Public"));
     assert.ok(buttonWithText("Set up allowlist phases"));
     assert.equal(refreshes, 1);
   });
@@ -274,24 +344,24 @@ for (const [label, options] of [
     await render(options);
     assert.equal(editButton("Guaranteed"), undefined);
     assert.equal(editButton("FCFS"), undefined);
+    assert.equal(editButton("Public"), undefined);
     assert.equal(renderer!.root.findAllByType("form").length, 0);
     assert.deepEqual(changes, []);
     assert.match(visibleText(), /3 USDC/);
   });
 }
 
-test("FCFS accepts the screenshot price above Public and requires at least the Guaranteed price", async () => {
-  await render({ publicPrice: 1 });
+test("FCFS is bounded by Guaranteed and Public, and Public cannot be lower than FCFS", async () => {
+  await render({ publicPrice: 3 });
   const form = await openPrice("FCFS");
   const price = form.findByType("input");
   assert.equal(price.props.min, "1");
-  assert.ok(Number(price.props.max) >= 2, "FCFS 2 must not be capped at the public price of 1");
+  assert.equal(price.props.max, 3);
   assert.equal(price.props.value, "2");
-  await act(async () => form.props.onSubmit({ preventDefault() {} }));
-  assert.deepEqual(changes, [{ action: "price", tier: "FCFS", price: "2" }]);
-  assert.equal(persisted.plan!.config.ultimatePrice, "1");
+  const publicInput = (await openPrice("Public")).findByType("input");
+  assert.equal(publicInput.props.min, "2");
   const guaranteed = (await openPrice("Guaranteed")).findByType("input");
-  assert.equal(guaranteed.props.max, 1, "Guaranteed cannot exceed Public even when FCFS is higher");
+  assert.equal(guaranteed.props.max, 2);
 });
 
 test("one chosen start derives exclusive one-hour Guaranteed and FCFS windows", async () => {
@@ -306,7 +376,7 @@ test("one chosen start derives exclusive one-hour Guaranteed and FCFS windows", 
   assert.equal(new Date(fcfs.props.value).getTime() - new Date(start.props.value).getTime(), 3_600_000);
   assert.equal(new Date(publicStart.props.value).getTime() - new Date(start.props.value).getTime(), 7_200_000);
   assert.equal(renderer!.root.findAllByType("input").filter((node) => node.props.type === "datetime-local" && !node.props.readOnly).length, 1);
-  const fields: Record<string, string> = { ultimateStart: start.props.value, ultimateLimit: "1", fcfsLimit: "2", publicLimit: "3", ultimatePrice: "1", fcfsPrice: "4" };
+  const fields: Record<string, string> = { ultimateStart: start.props.value, ultimateLimit: "1", fcfsLimit: "2", publicLimit: "3", ultimatePrice: "1", fcfsPrice: "4", publicPrice: "2.5" };
   const previous = globalThis.FormData;
   try {
     Object.defineProperty(globalThis, "FormData", { configurable: true, value: class { get(name: string) { return fields[name]; } } });
@@ -317,6 +387,8 @@ test("one chosen start derives exclusive one-hour Guaranteed and FCFS windows", 
   assert.equal(Date.parse(saved.config.fcfsStart) - Date.parse(saved.config.ultimateStart), 3_600_000);
   assert.equal(Date.parse(saved.config.publicStart) - Date.parse(saved.config.fcfsStart), 3_600_000);
   assert.equal(saved.config.fcfsPrice, "4");
+  assert.equal(saved.publicPrice, "2.5");
+  assert.match(visibleText(), /2\.5 USDC/);
   assert.match(visibleText(), /Only Guaranteed wallets/);
   assert.match(visibleText(), /Only FCFS wallets/);
   assert.match(visibleText(), /until the creator closes/);

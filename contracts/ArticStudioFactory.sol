@@ -6,12 +6,15 @@ import {ArticMintPhases} from "./ArticMintPhases.sol";
 import {ArticCollectionDeployer, ArticEditionDeployer} from "./ArticCollectionDeployers.sol";
 import {ArticEdition} from "./ArticEdition.sol";
 import {ArticPlatformFees} from "./ArticPlatformFees.sol";
+import {ArticNftMarket} from "./ArticNftMarket.sol";
 
 /// @notice Permissionless creator-owned collections and an authenticated mint-activity registry.
 contract ArticStudioFactory is ArticPlatformFees {
     ArticCollectionDeployer private immutable collectionDeployer = new ArticCollectionDeployer();
     ArticEditionDeployer private immutable editionDeployer = new ArticEditionDeployer();
     uint256 public immutable mintSurchargeBps;
+    ArticNftMarket public immutable nftMarket;
+    function supportsEarlyMintClose() external pure returns (bool) { return true; }
     function supportsMintPhases() external pure returns (bool) { return true; }
     function supportsImageSeries() external pure returns (bool) { return true; }
     function supportsMintSurcharge() external pure returns (bool) { return true; }
@@ -39,6 +42,7 @@ contract ArticStudioFactory is ArticPlatformFees {
     {
         if (mintSurchargeBps_ > MAX_PLATFORM_FEE_BPS) revert PlatformFeeTooHigh();
         mintSurchargeBps = mintSurchargeBps_;
+        nftMarket = new ArticNftMarket(feeRecipient_, creatorMintFeeBps_);
     }
 
     function create721(

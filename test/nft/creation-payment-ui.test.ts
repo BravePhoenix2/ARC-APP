@@ -99,7 +99,7 @@ async function reload() {
   await render();
 }
 async function pay() { await act(async () => { await payment.pay(); }); await settle(); }
-const payButton = () => renderer!.root.findAllByType("button").find((node) => node.children.includes("Pay 5 test USDC creation fee"))!;
+const payButton = () => renderer!.root.findAllByType("button").find((node) => node.children.includes("Pay 2 test USDC creation fee"))!;
 const text = () => JSON.stringify(renderer!.toJSON());
 
 beforeEach(() => {
@@ -126,7 +126,7 @@ afterEach(async () => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage); else Reflect.deleteProperty(globalThis, "localStorage");
 });
 
-test("pays exactly 5 native test USDC directly to the verified platform wallet with its collection tag", async () => {
+test("pays exactly 2 native test USDC directly to the verified platform wallet with its collection tag", async () => {
   await render(); await pay();
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0], { to: treasury, value: COLLECTION_CREATION_FEE, data: collectionCreationFeeData(itemId), account: wallet, chainId: 5042002 });
@@ -187,6 +187,25 @@ test("explicit wallet rejection clears the request marker so the creator can ret
   assert.equal(payment.requestPending, false); assert.equal(storage.size, 0);
   sendFailure = undefined; await pay();
   assert.equal(payment.paid, true); assert.equal(sent.length, 2);
+});
+
+test("a creator-confirmed cancelled wallet request can be cleared without submitting another payment", async () => {
+  sendFailure = new Error("Wallet request connection lost");
+  await render(); await pay(); await reload();
+  const find = (label: string) => renderer!.root.findAllByType("button").find((node) => node.children.includes(label))!;
+  assert.equal(payButton().props.disabled, true);
+  await act(async () => find("I cancelled the request in my wallet").props.onClick());
+  assert.match(text(), /no payment transaction was submitted/);
+  assert.equal(sent.length, 1, "opening recovery must not charge a fee");
+  await act(async () => { await find("Request was cancelled — enable payment").props.onClick(); });
+  await settle();
+  assert.equal(payment.requestPending, false);
+  assert.equal(sent.length, 1, "clearing the cancelled prompt must not submit a transfer");
+  assert.equal(payButton().props.disabled, false);
+  sendFailure = undefined;
+  await pay();
+  assert.equal(payment.paid, true);
+  assert.equal(sent.length, 2);
 });
 
 test("insufficient funds discovered by read-only estimation never starts an uncertain wallet request", async () => {

@@ -62,8 +62,12 @@ archives are excluded. The NFT upload budget is 200 images and 200 MB per hour.
 
 On saved, undeployed collections, creators can configure **Guaranteed → FCFS →
 Public**. Guaranteed gets the first hour, FCFS the next, and Public opens two
-hours after the chosen start. FCFS and Public prices must each be at least the
-Guaranteed price; FCFS may exceed Public. The overall wallet cap spans all phases.
+hours after the chosen start. Prices follow **Guaranteed ≤ FCFS ≤ Public**;
+each phase can charge the same price as or more than the previous phase.
+The overall wallet cap spans all phases.
+Creators can edit each phase price in Mint access before locking the setup.
+Editing Public also updates the collection's main mint price; public-only
+collections can change it there before deployment. Prices are fixed after creation.
 Each collection supports up to 2,000 registered/imported wallets. Wallet lists
 stay private; collectors receive only their own assignment and proof.
 
@@ -74,10 +78,43 @@ publishes the new root on-chain and the server verifies it before activation.
 **Recover whitelist update** reuses a confirmed hash after an API failure.
 
 **Creator mint controls** can permanently reduce supply without removing minted
-NFTs or consuming protected Guaranteed allocations. During Public, **Close
-minting** permanently stops further mints while preserving existing NFTs and
-proceeds withdrawals. Closed and Minted out are separate states. Older deployed
+NFTs or consuming protected Guaranteed allocations. **End mint & open trading**
+permanently ends any mint phase, even with unsold supply, while preserving existing
+NFTs and proceeds withdrawals. Closed and Minted out are separate states. Older deployed
 contracts retain their original immutable controls.
+
+## NFT resale and offers
+
+`/trading` lists transferable deployed collections. Holders reach collection trading
+from **My NFTs → List NFT / view offers**. Both minted NFTs and NFTs acquired by
+purchase or transfer appear in the wallet view. Soulbound NFTs remain non-transferable.
+
+New studio factories deploy an `ArticNftMarket` automatically. A creator whose
+configured factory is older can use **Enable collection controls** on an undeployed
+collection. The wallet deploys the current build with the configured treasury and
+fee terms; the server checks its exact creation bytecode, constructor terms and
+creator transaction before binding it. Confirmed setup hashes can be recovered and
+reused for the creator's other collections with matching terms. Existing deployed
+collections retain their original contract capabilities.
+
+Trading opens on-chain at sellout or permanent mint closure. Holders approve and
+list NFTs at a chosen USDC price, change that price, or cancel the listing. Buyers
+can purchase listings or fund token-specific offers for up to 30 days. Sellers accept
+funded offers without sending another payment. Cancelled and expired offer funds,
+sale proceeds and royalties use withdrawable credits. Platform fees have a separate
+treasury withdrawal ledger. No new database tables are needed for trading.
+
+The mint price remains historical. Resale prices are chosen by sellers and buyers;
+last sale and total volume come from completed on-chain trades. The lowest displayed
+ask is explicitly scoped to the loaded page (50 listings/offers per page). Stale or
+unapproved listings are excluded from public asks while remaining cancellable by
+the seller. Data reads share one block and trading refreshes every 12 seconds.
+
+The collection creation payment is **2 test USDC**, separate from percentage mint
+and resale commissions and network gas. Confirmed legacy 5 USDC payments retain
+credit. An unresolved payment hash is verified without charging again. A request
+without a hash can be cleared only after the creator explicitly confirms cancelling
+it in their wallet; the recovery action does not submit a payment.
 
 ## AI detection and ART BAZZAR
 
@@ -120,7 +157,7 @@ human review. Reports distinguish failure, missing setup and completed analysis.
 
 ## Creation payments and platform fees
 
-Each collection needs a one-time **5 test USDC** creation payment directly to the
+Each collection needs a one-time **2 test USDC** creation payment directly to the
 platform wallet, plus gas. Saving setup and configuring access do not charge it.
 This includes free-mint collections. The server verifies the sender and receipt
 and binds one payment to one collection. Confirmed credit survives a failed

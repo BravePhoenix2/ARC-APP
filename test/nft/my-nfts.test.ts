@@ -5,7 +5,7 @@ import type { Address } from "viem";
 const wallet = `0x${"1".repeat(40)}` as Address;
 const collection = (id: string, digit: string): MintedCollection => ({ id, title: id, imageUrl: "/art.png", contractAddress: `0x${digit.repeat(40)}` });
 
-test("mint history spans catalog pages, deduplicates contracts and retains transferred mints", async () => {
+test("wallet collections include transferred mint history and NFTs bought or received on later catalog pages", async () => {
   const a = collection("a", "2"), b = collection("b", "3"), c = collection("c", "4");
   const pages: (string | null)[] = [];
   const reads: string[] = [];
@@ -18,7 +18,8 @@ test("mint history spans catalog pages, deduplicates contracts and retains trans
   });
   assert.deepEqual(pages, [null, "next"]);
   assert.deepEqual(reads.sort(), ["a", "b", "c"]);
-  assert.equal(result.items.length, 1);
+  assert.equal(result.items.length, 3);
+  assert.deepEqual(result.items.map((item) => item.id), ["a", "b", "c"]);
   assert.equal(result.items[0].balance, BigInt(0));
   assert.deepEqual(result.failed, []);
 });

@@ -31,7 +31,7 @@ async function fixture(edition) {
   const key = ethers.id(`managed-${edition}`);
   const list = tree(key, [[guaranteed.address, 1], [fcfs.address, 2]]);
   const config = { root: list.root, collectionKey: key, ultimateStart: start, fcfsStart: start + 3600, publicStart: start + 7200, ultimateLimit: 2, fcfsLimit: 2, publicLimit: 4, ultimatePrice: 1, fcfsPrice: 2 };
-  const args = ["Managed", "MGT", "ipfs://managed", 1, start, 8, 4, 0];
+  const args = ["Managed", "MGT", "ipfs://managed", 3, start, 8, 4, 0];
   const create = (nextConfig = config, allocation = 2) => edition
     ? factory.createEditionWithManagedPhases(...args, nextConfig, allocation)
     : factory.create721WithManagedPhases(...args, false, nextConfig, allocation);
@@ -44,15 +44,16 @@ async function fixture(edition) {
 describe("Creator mint management", function () {
   for (const edition of [false, true]) {
     const standard = edition ? "ERC-1155" : "ERC-721";
-    it(`${standard}: accepts FCFS above public and enforces guaranteed price floors and one-hour windows`, async function () {
+    it(`${standard}: enforces Guaranteed ≤ FCFS ≤ Public and one-hour windows`, async function () {
       const { nft, factory, config, create, start } = await fixture(edition);
       expect(await factory.supportsMintManagement()).to.equal(true);
       expect(await nft.supportsMintManagement()).to.equal(true);
       expect(await nft.guaranteedAllocation()).to.equal(2);
       expect((await nft.mintPhases()).fcfsPrice).to.equal(2);
-      expect(await nft.mintPrice()).to.equal(1);
+      expect(await nft.mintPrice()).to.equal(3);
       for (const invalid of [
-        { ...config, ultimatePrice: 2 },
+        { ...config, ultimatePrice: 4 },
+        { ...config, fcfsPrice: 4 },
         { ...config, fcfsPrice: 0 },
         { ...config, fcfsStart: start + 3599 },
         { ...config, publicStart: start + 7201 },
@@ -98,19 +99,16 @@ describe("Creator mint management", function () {
 
     it(`${standard}: keeps phases exclusive, lets public mint indefinitely, and honors permanent creator closure`, async function () {
       const { nft, guaranteed, fcfs, outsider, start, list } = await fixture(edition);
-      await expect(nft.closeMinting()).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await time.increaseTo(start);
-      await expect(nft.closeMinting()).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await expect(nft.connect(outsider).mint(1, { value: 1 })).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await expect(nft.connect(fcfs).mintAllowlisted(1, 2, list.proof(fcfs.address, 2), { value: 2 })).to.be.revertedWithCustomError(nft, "NotAllowlisted");
       await nft.connect(guaranteed).mintAllowlisted(1, 1, list.proof(guaranteed.address, 1), { value: 1 });
       await time.increaseTo(start + 3600);
-      await expect(nft.closeMinting()).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await expect(nft.connect(guaranteed).mintAllowlisted(1, 1, list.proof(guaranteed.address, 1), { value: 2 })).to.be.revertedWithCustomError(nft, "NotAllowlisted");
       await expect(nft.connect(outsider).mint(1, { value: 1 })).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await nft.connect(fcfs).mintAllowlisted(1, 2, list.proof(fcfs.address, 2), { value: 2 });
       await time.increaseTo(start + 7200 + 30 * 24 * 3600);
-      await nft.connect(outsider).mint(1, { value: 1 });
+      await nft.connect(outsider).mint(1, { value: 3 });
       await expect(nft.connect(outsider).closeMinting()).to.be.revertedWithCustomError(nft, "OwnableUnauthorizedAccount");
       await expect(nft.closeMinting()).to.emit(nft, "MintingClosed");
       expect(await nft.mintClosed()).to.equal(true);
@@ -119,14 +117,28 @@ describe("Creator mint management", function () {
       expect(await nft.totalMinted()).to.equal(3);
     });
 
-    it(`${standard}: allows public-only supply management and protects the announced mint start from early closure`, async function () {
+    it(`${standard}: lets the creator end Guaranteed minting early and open trading with unminted supply`, async function () {
+      const { nft, factory, guaranteed, outsider, start, list } = await fixture(edition);
+      await time.increaseTo(start);
+      await nft.connect(guaranteed).mintAllowlisted(1, 1, list.proof(guaranteed.address, 1), { value: 1 });
+      await nft.closeMinting();
+      expect(await nft.supportsEarlyMintClose()).to.equal(true);
+      expect(await factory.supportsEarlyMintClose()).to.equal(true);
+      expect(await nft.totalMinted()).to.equal(1);
+      expect(await nft.maxSupply()).to.equal(8);
+      const market = await ethers.getContractAt("ArticNftMarket", await factory.nftMarket());
+      expect(await market.tradingOpen(await nft.getAddress())).to.equal(true);
+      await expect(nft.connect(guaranteed).mintAllowlisted(1, 1, list.proof(guaranteed.address, 1), { value: 1 })).to.be.revertedWithCustomError(nft, "MintingIsClosed");
+      await expect(nft.connect(outsider).closeMinting()).to.be.revertedWithCustomError(nft, "OwnableUnauthorizedAccount");
+    });
+
+    it(`${standard}: allows public-only supply management and permanent creator closure`, async function () {
       const { factory, start, outsider } = await fixture(edition);
       const args = ["Public managed", "PUB", "ipfs://public", 1, start, 5, 5, 0];
       const receipt = await (await (edition ? factory.createEdition(...args) : factory.create721(...args, false))).wait();
       const address = receipt.logs.map(log => { try { return factory.interface.parseLog(log); } catch { return null; } }).find(log => log?.name === "CollectionCreated").args.collection;
       const nft = await ethers.getContractAt(edition ? "ArticEdition" : "ArticStudioCollection", address);
       await nft.reduceMaxSupply(4);
-      await expect(nft.closeMinting()).to.be.revertedWithCustomError(nft, "PhaseNotOpen");
       await time.increaseTo(start);
       await nft.connect(outsider).mint(2, { value: 2 });
       await nft.reduceMaxSupply(2);

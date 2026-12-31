@@ -36,6 +36,7 @@ const tx = { address: market, isConnected: true, isWrongNetwork: false, chainId:
     if (functionName === "supportsMintSurcharge") { if (supportReadFailure) throw new Error("function unavailable"); return supportsMintSurcharge; }
     if (functionName === "supportsAssetAuctions") return supportsAssets;
     if (functionName === "supportsMintManagement") return true;
+    if (functionName === "supportsEarlyMintClose") return true;
     const bytecode = address === factory ? "0x01" : address === market ? "0x02" : "0x03";
     const args = writes.find((write) => write.bytecode === bytecode)?.args as unknown[] | undefined;
     if (functionName === "feeRecipient") return args ? (address === factory ? args[0] : args.at(-2)) : market;

@@ -14,8 +14,11 @@ export const protocol = {
   isTestnet: arcChain.id === 5042002,
 };
 
-/** One collection creation costs 5 native test USDC; gas is separate. */
-export const COLLECTION_CREATION_FEE = parseUnits("5", 18);
+/** One collection creation costs 2 native test USDC; gas is separate. */
+export const COLLECTION_CREATION_FEE = parseUnits("2", 18);
+/** Preserve payments made before the fee reduction. */
+export const LEGACY_COLLECTION_CREATION_FEE = parseUnits("5", 18);
+export const validCreationCredit = (amount: string) => amount === COLLECTION_CREATION_FEE.toString() || amount === LEGACY_COLLECTION_CREATION_FEE.toString();
 
 export function artMarketForItem(item: { artMarketAddress?: string | null }): Address | null {
   return item.artMarketAddress ? configuredAddress(item.artMarketAddress) : protocol.artMarket;
@@ -50,6 +53,8 @@ export function formatFeePercent(bps: bigint | number): string {
 }
 
 export const factoryAbi = parseAbi([
+  "function nftMarket() view returns (address)",
+  "function supportsEarlyMintClose() pure returns (bool)",
   "function supportsMintManagement() pure returns (bool)",
   "function supportsMintPhases() pure returns (bool)",
   "function supportsImageSeries() pure returns (bool)",
@@ -67,6 +72,7 @@ export const factoryAbi = parseAbi([
 ]);
 
 export const collectionAbi = parseAbi([
+  "function supportsEarlyMintClose() pure returns (bool)",
   "function supportsMintManagement() pure returns (bool)",
   "function mintClosed() view returns (bool)",
   "function guaranteedAllocation() view returns (uint256)",

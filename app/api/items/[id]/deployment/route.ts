@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { sameOrigin } from "@/lib/walletAuth";
 import { getCreatorSession } from "@/lib/creatorSession";
 import { limitedJson } from "@/lib/requestBody";
-import { COLLECTION_CREATION_FEE, protocol } from "@/lib/protocol";
+import { protocol, validCreationCredit } from "@/lib/protocol";
 import { DeploymentVerificationError, verifiedCollection } from "@/lib/deploymentVerification";
 import { getCollectionCreationPayment } from "@/lib/collectionCreationPayment";
 import { arcChain } from "@/lib/arcConfig";
@@ -25,16 +25,16 @@ async function handlePOST(request: NextRequest, context: { params: Promise<{ id:
   if (!item) return NextResponse.json({ error: "Item not found." }, { status: 404, headers });
   if (item.creatorId !== session.userId) return NextResponse.json({ error: "Only this collection's creator can link its deployment." }, { status: 403, headers });
   if (item.itemType !== "NFT") return NextResponse.json({ error: "Only NFT collections can link a deployment." }, { status: 400, headers });
-  if (!protocol.isTestnet || !protocol.factory) return NextResponse.json({ error: "NFT deployment is not configured for Arc Testnet yet." }, { status: 503, headers });
+  if (!protocol.isTestnet || !(item.deploymentFactory || protocol.factory)) return NextResponse.json({ error: "NFT deployment is not configured for Arc Testnet yet." }, { status: 503, headers });
   let body;
   try { body = await limitedJson(request, 4096); } catch { return NextResponse.json({ error: "Invalid deployment request." }, { status: 400, headers }); }
   if (!body || typeof body !== "object" || !("txHash" in body) || typeof body.txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(body.txHash)) return NextResponse.json({ error: "Provide a valid deployment transaction hash." }, { status: 400, headers });
-  const factory = item.contractAddress && item.deploymentFactory ? item.deploymentFactory as Address : protocol.factory;
+  const factory = item.deploymentFactory ? item.deploymentFactory as Address : protocol.factory!;
   try {
     if (!item.contractAddress) {
       const payment = await getCollectionCreationPayment(item.id);
-      if (!payment || payment.ownerUserId !== session.userId || payment.chainId !== arcChain.id || payment.amount !== COLLECTION_CREATION_FEE.toString()) {
-        return NextResponse.json({ error: "Pay the 5 test USDC creation fee to the platform wallet before creating this collection.", code: "COLLECTION_CREATION_FEE_REQUIRED" }, { status: 402, headers });
+      if (!payment || payment.ownerUserId !== session.userId || payment.chainId !== arcChain.id || !validCreationCredit(payment.amount)) {
+        return NextResponse.json({ error: "Pay the 2 test USDC creation fee to the platform wallet before creating this collection.", code: "COLLECTION_CREATION_FEE_REQUIRED" }, { status: 402, headers });
       }
     }
     const deployed = await verifiedCollection(item, body.txHash as Hash, factory);

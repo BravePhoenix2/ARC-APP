@@ -92,7 +92,7 @@ export default function PlatformRevenue() {
     <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#b55fbe]">Arc Testnet</p>
     <h2 id="platform-revenue-title" className="mt-2 text-xl">Platform revenue</h2>
     <p className="mt-3 text-xs leading-6 text-[var(--muted-text)]">Fees recorded by the configured contracts appear below. Test USDC has no monetary value. Withdrawals go to the connected fee recipient wallet.</p>
-    <p className="mt-3 text-xs leading-6 text-[var(--muted-text)]">Each creator pays the 5 test USDC collection creation fee directly to the platform wallet. These payments are already in that wallet and are separate from the contract balances below.</p>
+    <p className="mt-3 text-xs leading-6 text-[var(--muted-text)]">Each creator pays the 2 test USDC collection creation fee directly to the platform wallet. These payments are already in that wallet and are separate from the contract balances below.</p>
     <div className="mt-5 space-y-4">{sources.map((source) => <RevenueSource key={source.key} label={source.label} address={protocol[source.key]} tx={tx} mintFees={"mintFees" in source && source.mintFees} />)}</div>
     {previousHouses.length > 0 && <div className="mt-5 space-y-4">{previousHouses.map((address) => <RevenueSource key={address} label="Previous auction house fees" address={address} tx={tx} />)}</div>}
     {tx.isWrongNetwork && <button type="button" className={`${button} mt-5`} disabled={tx.pending} onClick={() => void tx.switchToArc()}>Switch to Arc Testnet</button>}

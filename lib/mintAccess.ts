@@ -40,7 +40,7 @@ export function validateMintConfig(value: unknown, cap: number, publicPrice: num
   for (const limit of [c.ultimateLimit, c.fcfsLimit, c.publicLimit]) if (!Number.isInteger(limit) || limit < 1 || limit > cap) throw new InputValidationError(`Each phase limit must be between 1 and the collection wallet cap (${cap}).`);
   if (typeof c.ultimatePrice !== "string" || typeof c.fcfsPrice !== "string") throw new InputValidationError("Provide guaranteed and FCFS mint prices.");
   const guaranteed = usdcAmount(c.ultimatePrice, true);
-  if (usdcAmount(c.fcfsPrice, true) < guaranteed || usdcAmount(String(publicPrice), true) < guaranteed) throw new InputValidationError("FCFS and public prices cannot be lower than the guaranteed price.");
+  if (usdcAmount(c.fcfsPrice, true) < guaranteed || usdcAmount(String(publicPrice), true) < usdcAmount(c.fcfsPrice, true)) throw new InputValidationError("Mint prices must follow Guaranteed ≤ FCFS ≤ Public. Each phase must cost at least as much as the previous phase.");
   return { ultimateStart: new Date(times[0]).toISOString(), fcfsStart: new Date(times[1]).toISOString(), publicStart: new Date(times[2]).toISOString(), ultimateLimit: c.ultimateLimit, fcfsLimit: c.fcfsLimit, publicLimit: c.publicLimit, ultimatePrice: c.ultimatePrice, fcfsPrice: c.fcfsPrice };
 }
 export const collectionKey = (id: string) => keccak256(toHex(id));
