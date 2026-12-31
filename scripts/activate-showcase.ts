@@ -1,6 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { build } from "esbuild";
 import { Pool, type PoolClient } from "pg";
 import { createPublicClient, getAddress, http, isAddress, TransactionReceiptNotFoundError, type Address, type Hash } from "viem";
 import { arcChain } from "../lib/arcConfig";
@@ -8,11 +12,12 @@ import { databaseConfiguration } from "../lib/databaseConfig";
 import { postgresConnectionConfiguration } from "../lib/databaseTls";
 import { canonicalAppOrigin } from "../lib/itemMetadata";
 import { COLLECTION_CREATION_FEE } from "../lib/protocol";
+import { verifyPrivyShowcaseIdentity, type PrivyShowcaseIdentity } from "../lib/privyShowcaseIdentity";
 import { showcaseCreators, showcaseItems } from "../prisma/seedCatalog";
 import { liveShowcaseDescription, showcaseCollectionPlan, showcaseFactoryTransaction, showcaseFeeTransaction, showcaseMintTransaction, showcaseNftIds, verifiedShowcaseTransaction, verifyShowcaseCollection, verifyShowcaseFactory, type ActivationTransaction, type ShowcaseActivationItem } from "../lib/showcaseActivation";
 
 type Progress = { feeHash?: Hash; deploymentHash?: Hash; address?: Address };
-type Journal = { version: number; origin: string; owner?: Address; ownerUserId?: string; factoryHash?: Hash; factory?: Address; requested?: string; items: Record<string, Progress> };
+type Journal = { version: number; origin: string; owner?: Address; ownerPrivyDid?: string; ownerUserId?: string; factoryHash?: Hash; factory?: Address; requested?: string; items: Record<string, Progress> };
 type Row = ShowcaseActivationItem & { creatorWallet: string | null; creatorPrivy: string | null; creatorEmail: string | null; hasSubmission: boolean; hasPlan: boolean; paymentHash: string | null; paymentOwner: string | null; paymentAmount: string | null; paymentPayer: string | null };
 const config = databaseConfiguration();
 if (config.provider !== "postgresql" || arcChain.id !== 5042002) throw new Error("This activation tool requires the hosted catalog and Arc Testnet.");
@@ -25,9 +30,14 @@ const journal: Journal = existsSync(journalPath) ? JSON.parse(readFileSync(journ
 if (journal.version !== 1 || journal.origin !== origin || !journal.items) throw new Error("The saved activation belongs to a different configuration.");
 const pool = new Pool({ ...postgresConnectionConfiguration(config.url), max: 2, connectionTimeoutMillis: 10_000, statement_timeout: 15_000, options: `-c search_path=${config.postgresSchema}` });
 const rpc = createPublicClient({ chain: arcChain, transport: http(undefined, { timeout: 12_000, retryCount: 0 }) });
-const port = 3038;
+// This exact localhost origin is already allowed by the project's Privy app.
+const port = 3000;
 const localOrigin = `http://127.0.0.1:${port}`;
 const token = randomBytes(32).toString("hex");
+const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() || "";
+const privyClientId = process.env.NEXT_PUBLIC_PRIVY_CLIENT_ID?.trim() || undefined;
+let verifiedIdentity: PrivyShowcaseIdentity | undefined;
+const browserAssets = new Map<string, { path: string; type: string }>();
 let active: { key: string; transaction: ActivationTransaction; label: string } | undefined;
 let working = false;
 let backedUp = false;
@@ -44,18 +54,23 @@ function check(item: Row) {
 }
 async function catalog() { const items = await rows(); if (items.length !== showcaseNftIds.length) throw new Error("All eight original showcase NFT entries must exist."); items.forEach(check); return items; }
 async function publicState() {
-  return { chainId: 5042002, recipient, owner: journal.owner, factory: journal.factory, origin, creationFee: "2", items: (await catalog()).map((item) => ({ id: item.id, title: item.title, kind: item.nftKind, imageUrl: item.imageUrl, price: item.mintPriceUsdc, supply: item.maxSupply, walletLimit: showcaseCollectionPlan(item, origin).maxPerWallet, address: item.contractAddress })) };
+  return { chainId: 5042002, recipient, owner: journal.owner, factory: journal.factory, origin, creationFee: "2", privyAppId, privyClientId, items: (await catalog()).map((item) => ({ id: item.id, title: item.title, kind: item.nftKind, imageUrl: item.imageUrl, price: item.mintPriceUsdc, supply: item.maxSupply, walletLimit: showcaseCollectionPlan(item, origin).maxPerWallet, address: item.contractAddress })) };
 }
 async function backup() { if (backedUp) return; writeFileSync(`/tmp/artic-showcase-before-${Date.now()}.json`, JSON.stringify(await rows(), null, 2), { mode: 0o600 }); backedUp = true; }
 async function ownerUser(client: PoolClient) {
-  if (journal.ownerUserId) return journal.ownerUserId;
+  if (!journal.ownerPrivyDid) throw new Error("Sign in with Privy before assigning the collections.");
+  if (journal.ownerUserId) {
+    const owner = (await client.query('SELECT id FROM "User" WHERE id=$1 AND "privyId"=$2', [journal.ownerUserId, journal.ownerPrivyDid])).rows[0];
+    if (!owner) throw new Error("The saved collection owner does not match this Privy account.");
+    return journal.ownerUserId;
+  }
   const wallet = journal.owner!.toLowerCase();
-  const verified = (await client.query('SELECT DISTINCT u.id FROM "User" u JOIN "PrivySession" s ON s."userId"=u.id AND s."privyDid"=u."privyId" WHERE s."expiresAt">NOW() AND s."walletAddresses"::jsonb @> $1::jsonb', [JSON.stringify([wallet])])).rows;
-  if (verified.length > 1) throw new Error("This wallet is linked to more than one active account. Resolve the account before assigning the samples.");
-  const existing = verified[0] || (await client.query('SELECT id FROM "User" WHERE LOWER("walletAddress")=$1', [wallet])).rows[0];
+  const account = (await client.query('SELECT id,"privyId" FROM "User" WHERE "privyId"=$1', [journal.ownerPrivyDid])).rows[0];
+  const existing = account || (await client.query('SELECT id,"privyId" FROM "User" WHERE LOWER("walletAddress")=$1', [wallet])).rows[0];
+  if (existing?.privyId && existing.privyId !== journal.ownerPrivyDid) throw new Error("This wallet belongs to a different Privy account. Resolve the account before continuing.");
   const id = existing?.id || `showcase-owner-${randomUUID()}`;
-  if (!existing) await client.query('INSERT INTO "User" (id,"walletAddress",username,"isCreator","createdAt","updatedAt") VALUES ($1,$2,$3,true,NOW(),NOW())', [id, wallet, "Artic Showcase"]);
-  else await client.query('UPDATE "User" SET "isCreator"=true,"updatedAt"=NOW() WHERE id=$1', [id]);
+  if (!existing) await client.query('INSERT INTO "User" (id,"privyId","walletAddress",username,"isCreator","createdAt","updatedAt") VALUES ($1,$2,$3,$4,true,NOW(),NOW())', [id, journal.ownerPrivyDid, wallet, "Artic Showcase"]);
+  else await client.query('UPDATE "User" SET "privyId"=$1,"isCreator"=true,"updatedAt"=NOW() WHERE id=$2', [journal.ownerPrivyDid, id]);
   return id as string;
 }
 async function recordPayment(item: Row, hash: Hash) {
@@ -139,13 +154,14 @@ async function next() {
   return { kind: "complete", label: "All eight collections are live and ready for minting.", state: await publicState() };
 }
 function reply(response: ServerResponse, status: number, value: unknown) { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); response.end(JSON.stringify(value)); }
-async function body(request: IncomingMessage) { let bytes = 0; const chunks: Buffer[] = []; for await (const value of request) { const chunk = Buffer.from(value); bytes += chunk.length; if (bytes > 4096) throw new Error("Request too large."); chunks.push(chunk); } return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+async function body(request: IncomingMessage) { let bytes = 0; const chunks: Buffer[] = []; for await (const value of request) { const chunk = Buffer.from(value); bytes += chunk.length; if (bytes > 20_480) throw new Error("Request too large."); chunks.push(chunk); } return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
 function authorized(request: IncomingMessage) { const value = request.headers["x-artic-activation"]; return typeof value === "string" && value.length === token.length && timingSafeEqual(Buffer.from(value), Buffer.from(token)); }
 async function handle(request: IncomingMessage, response: ServerResponse) {
   if (request.headers.host !== `127.0.0.1:${port}`) return reply(response, 403, { error: "Use the local activation address." });
-  if (request.method === "GET" && ["/", "/app.js"].includes(request.url || "")) {
-    response.writeHead(200, { "Content-Type": request.url === "/app.js" ? "text/javascript" : "text/html", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://articmarketplace.xyz; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", "X-Content-Type-Options": "nosniff" });
-    return response.end(readFileSync(new URL(request.url === "/app.js" ? "./showcase-wallet.js" : "./showcase-wallet.html", import.meta.url)));
+  const asset = browserAssets.get(request.url || "");
+  if (["GET", "HEAD"].includes(request.method || "") && (request.url === "/" || asset)) {
+    response.writeHead(200, { "Content-Type": asset?.type || "text/html", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' https://*.privy.io wss://*.privy.io https://rpc.testnet.arc.io https://challenges.cloudflare.com https://explorer-api.walletconnect.com; frame-src https://*.privy.io https://challenges.cloudflare.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'", "X-Content-Type-Options": "nosniff" });
+    return response.end(request.method === "HEAD" ? undefined : readFileSync(asset?.path || new URL("./showcase-wallet.html", import.meta.url)));
   }
   if (!authorized(request) || (request.method === "POST" && request.headers.origin !== localOrigin)) return reply(response, 403, { error: "Use the private activation link from this workspace." });
   if (request.method === "GET" && request.url === "/api/state") return reply(response, 200, await publicState());
@@ -154,11 +170,13 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   try {
     const input = await body(request);
     if (request.url === "/api/connect") {
-      if (!isAddress(input.wallet)) throw new Error("Connect a valid wallet.");
-      const wallet = getAddress(input.wallet);
+      const identity = await verifyPrivyShowcaseIdentity({ accessToken: input.accessToken, walletAddress: input.wallet }, { appId: privyAppId, clientId: privyClientId });
+      const wallet = getAddress(identity.walletAddress);
       if (journal.owner && journal.owner.toLowerCase() !== wallet.toLowerCase() && (journal.factoryHash || journal.requested || Object.values(journal.items).some((item) => item.feeHash || item.deploymentHash))) throw new Error("Resume with the wallet that started this activation.");
-      await backup(); journal.owner = wallet; save(); return reply(response, 200, await publicState());
+      if (journal.ownerPrivyDid && journal.ownerPrivyDid !== identity.privyDid && (journal.factoryHash || journal.requested)) throw new Error("Resume with the Privy account that started this activation.");
+      await backup(); verifiedIdentity = identity; journal.owner = wallet; journal.ownerPrivyDid = identity.privyDid; save(); return reply(response, 200, await publicState());
     }
+    if (["/api/next", "/api/request"].includes(request.url || "") && (!verifiedIdentity || verifiedIdentity.expiresAt <= Date.now() || verifiedIdentity.privyDid !== journal.ownerPrivyDid || verifiedIdentity.walletAddress !== journal.owner?.toLowerCase())) throw new Error("Verify your Privy sign-in before continuing the collection activation.");
     if (request.url === "/api/next") return reply(response, 200, await next());
     if (request.url === "/api/request") {
       if (!active || active.key !== input.key || journal.requested) throw new Error("Refresh the activation step before signing.");
@@ -181,12 +199,28 @@ async function main() {
   const items = await catalog();
   console.log(JSON.stringify({ mode: process.argv.includes("--serve") ? "wallet" : "preview", collections: items.map((item) => ({ id: item.id, title: item.title, priceUsdc: item.mintPriceUsdc, supply: item.maxSupply, walletLimit: showcaseCollectionPlan(item, origin).maxPerWallet, deployed: !!item.contractAddress })), creationFeesUsdc: items.filter((item) => !item.paymentHash).length * 2, walletSignatureRequired: true }, null, 2));
   if (!process.argv.includes("--serve")) return pool.end();
+  if (!/^[a-zA-Z0-9_-]{8,128}$/.test(privyAppId)) throw new Error("Configure Privy before opening the signing page.");
   await Promise.all(items.filter((item) => !item.contractAddress).map(metadata));
+  const directory = mkdtempSync(join(tmpdir(), "artic-showcase-privy-"));
+  const publicEnvironment = Object.fromEntries(["NEXT_PUBLIC_ARC_CHAIN_ID", "NEXT_PUBLIC_ARC_RPC_URL", "NEXT_PUBLIC_ARC_BLOCK_EXPLORER_URL", "NEXT_PUBLIC_ARC_USDC_SYMBOL"].map((key) => [`process.env.${key}`, process.env[key] === undefined ? "undefined" : JSON.stringify(process.env[key])]));
+  const bundle = await build({ entryPoints: { app: fileURLToPath(new URL("./showcase-privy.tsx", import.meta.url)) }, outdir: directory, bundle: true, splitting: true, format: "esm", platform: "browser", target: "es2020", jsx: "automatic", minify: true, metafile: true, define: { "process.env.NODE_ENV": '"production"', ...publicEnvironment }, logLevel: "silent" });
+  for (const output of Object.keys(bundle.metafile!.outputs)) browserAssets.set(`/assets/${basename(output)}`, { path: output, type: output.endsWith(".css") ? "text/css" : "text/javascript" });
+  console.log(`Privy browser assets: ${directory}`);
   if (journal.factoryHash && journal.factory && journal.owner) await verifyShowcaseFactory(rpc, journal.factoryHash, journal.owner, recipient);
-  const server = createServer((request, response) => { void handle(request, response).catch((error: unknown) => reply(response, 400, { error: error instanceof Error ? error.message.replace(/postgres(?:ql)?:\/\/\S+/g, "[database]") : "Activation could not continue. Saved transaction hashes are retained." })); });
+  const server = createServer((request, response) => { void handle(request, response).catch((error: unknown) => {
+    const detail = error as { shortMessage?: string; message?: string };
+    reply(response, 400, { error: (detail.shortMessage || detail.message || "Activation could not continue. Saved transaction hashes are retained.").replace(/postgres(?:ql)?:\/\/\S+/g, "[database]").slice(0, 500) });
+  }); });
   server.requestTimeout = 30_000; server.headersTimeout = 10_000;
   server.listen(port, "127.0.0.1", () => console.log(`Wallet activation: ${localOrigin}/#${token}`));
   server.on("error", () => { console.error("The local activation port is unavailable."); void pool.end(); process.exitCode = 1; });
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); void pool.end().then(() => process.exit(0)); });
 }
-main().catch(() => { console.error("Showcase activation could not start. Check the configured catalog and Arc Testnet connection; no wallet transactions were sent."); void pool.end(); process.exitCode = 1; });
+main().catch((error: unknown) => {
+  console.error("Showcase activation could not start. No wallet transactions were sent.");
+  const detail = error as { name?: string; code?: string; message?: string; errors?: Array<{ text: string }> };
+  if (detail.errors) console.error(JSON.stringify({ stage: "Privy browser build", errors: detail.errors.map((entry) => entry.text) }));
+  else if (detail.message && /^(?:Public metadata|The collection metadata|Configure Privy|Use Arc Testnet)/.test(detail.message)) console.error(detail.message);
+  else console.error(JSON.stringify({ error: detail.name || "StartupError", code: detail.code || "ACTIVATION_START_FAILED" }));
+  void pool.end(); process.exitCode = 1;
+});

@@ -69,10 +69,14 @@ It does not create trades, sign-ins, or leaderboard points.
 To open public minting for the eight NFT samples, run
 `node --env-file=.env.render.local --import tsx scripts/activate-showcase.ts --serve`
 and open the private localhost link printed by the command. Review the collection
-settings and sign with the wallet that will own the collections. The tool creates
+settings, sign in with Privy email and select your embedded Privy wallet. The page
+uses `http://127.0.0.1:3000`, the localhost origin allowed by the existing Privy app.
+Privy
+shows every transaction approval; a browser wallet extension is not required.
+The server verifies the Privy session and embedded-wallet link before activation,
+and assigns the collections to that verified Privy account. The tool creates
 one current NFT factory, verifies each 2 test USDC creation payment and collection
-receipt, assigns the samples to that wallet's existing account when available,
-and updates the live catalog after confirmation. Mint prices, supply, free
+receipt, and updates the live catalog after confirmation. Mint prices, supply, free
 soulbound mints and artwork attribution are preserved. Two small collections use
 wallet limits of two and three to fit their supply. Art listings are unaffected.
 The local journal retains pending hashes so a refresh does not repeat a payment
