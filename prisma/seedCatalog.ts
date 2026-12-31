@@ -103,7 +103,7 @@ export async function seedShowcase(db: PrismaClient, now = new Date()) {
         imageCount: images.length || 1, sold: false, mintedCount: 0, rarities: [],
         ...(item.type === "NFT" ? {
           nftKind: item.kind, symbol: item.symbol, mintPriceUsdc: item.price, priceUsdc: null,
-          status: "UPCOMING", mintStartTime: null, maxSupply: item.supply, maxPerWallet: 5, royaltyBps: 0,
+          status: "UPCOMING", mintStartTime: null, maxSupply: item.supply, maxPerWallet: Math.min(5, item.supply), royaltyBps: 0,
           attributes: [{ trait_type: "Collection", value: "Artic Showcase" }, { trait_type: "Artwork by", value: artwork(item.work).artist }, { trait_type: "Format", value: item.kind }],
         } : { category: item.category, priceUsdc: item.price, quantityAvailable: 0 }),
       };

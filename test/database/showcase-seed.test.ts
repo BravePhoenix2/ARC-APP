@@ -44,6 +44,7 @@ test("showcase fills the galleries with credited images without altering real ac
     assert.equal(item.mintedCount, 0);
     assert.equal(item.sold, false);
     if (item.itemType === "NFT") {
+      assert.ok(item.maxPerWallet! >= 1 && item.maxPerWallet! <= item.maxSupply!, "wallet limit must fit the collection supply");
       assert.equal(item.status, "UPCOMING");
       assert.equal(item.collectionImages.length, item.imageCount);
     }

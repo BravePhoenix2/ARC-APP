@@ -61,10 +61,23 @@ The seed adds 20 illustrated showcase entries (12 art listings and eight NFT
 collection concepts), four sample curator profiles, and collection image galleries.
 Images are credited public-domain works from the Art Institute of Chicago and
 the Cleveland Museum of Art, bundled in `public/showcase` with source credits and checksums;
-showcase prices are illustrative and checkout/minting remain unavailable.
+samples initially have illustrative prices, no deployed NFT contracts and no art checkout.
 Run `npm run db:seed` to refresh these samples in an existing database. The seed
 updates only reserved sample IDs and preserves connected, paid, and submitted works.
 It does not create trades, sign-ins, or leaderboard points.
+
+To open public minting for the eight NFT samples, run
+`node --env-file=.env.render.local --import tsx scripts/activate-showcase.ts --serve`
+and open the private localhost link printed by the command. Review the collection
+settings and sign with the wallet that will own the collections. The tool creates
+one current NFT factory, verifies each 2 test USDC creation payment and collection
+receipt, assigns the samples to that wallet's existing account when available,
+and updates the live catalog after confirmation. Mint prices, supply, free
+soulbound mints and artwork attribution are preserved. Two small collections use
+wallet limits of two and three to fit their supply. Art listings are unaffected.
+The local journal retains pending hashes so a refresh does not repeat a payment
+or deployment; the page never asks for a private key. Run the command without
+`--serve` for a read-only preview. Reseeding preserves activated collections.
 
 To populate the hosted catalog using the private Render environment file:
 
