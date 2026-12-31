@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Address, PublicClient } from "viem";
-import { readMintSurchargeBps } from "../../lib/platformFeeRead";
+import { readMintCapability, readMintSurchargeBps } from "../../lib/platformFeeRead";
 
 const address = `0x${"1".repeat(40)}` as Address;
 
@@ -76,5 +76,15 @@ test("mint surcharge rates outside zero to ten percent reject", async () => {
   for (const bps of [BigInt(-1), BigInt(1001)]) {
     const { client } = fixture((name) => name === "supportsMintSurcharge" ? true : bps);
     await assert.rejects(readMintSurchargeBps(client, address));
+  }
+});
+
+test("management and early-close checks distinguish legacy contracts from RPC failures", async () => {
+  for (const capability of ["supportsMintManagement", "supportsEarlyMintClose"] as const) {
+    assert.equal(await readMintCapability(fixture(() => true).client, address, capability), true);
+    assert.equal(await readMintCapability(fixture(() => false).client, address, capability), false);
+    assert.equal(await readMintCapability(fixture(() => { throw { name: "ContractFunctionZeroDataError" }; }).client, address, capability), false);
+    const rateLimit = Object.assign(new Error("Request exceeds defined limit."), { name: "LimitExceededRpcError" });
+    await assert.rejects(readMintCapability(fixture(() => { throw rateLimit; }).client, address, capability), (error) => error === rateLimit);
   }
 });

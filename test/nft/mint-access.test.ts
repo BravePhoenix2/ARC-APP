@@ -19,7 +19,8 @@ test("allowlist proofs match Solidity double-hashed domain-separated leaves, inc
   const single = mintTree("single", entries.slice(0, 1)); assert.deepEqual(single.proof(wallets[0], "ULTIMATE"), []);
 });
 test("phase settings enforce one-hour windows, the guaranteed price floor and global wallet cap", () => {
-  const config = { ultimateStart: new Date(Date.now() + 3600000).toISOString(), fcfsStart: new Date(Date.now() + 7200000).toISOString(), publicStart: new Date(Date.now() + 10800000).toISOString(), ultimateLimit: 1, fcfsLimit: 2, publicLimit: 3, ultimatePrice: "0", fcfsPrice: "1" };
+  const now = Date.now();
+  const config = { ultimateStart: new Date(now + 3600000).toISOString(), fcfsStart: new Date(now + 7200000).toISOString(), publicStart: new Date(now + 10800000).toISOString(), ultimateLimit: 1, fcfsLimit: 2, publicLimit: 3, ultimatePrice: "0", fcfsPrice: "1" };
   assert.deepEqual(validateMintConfig(config, 3, 2), config);
   assert.throws(() => validateMintConfig({ ...config, publicLimit: 4 }, 3, 2));
   assert.throws(() => validateMintConfig({ ...config, fcfsPrice: "3" }, 3, 2), /Guaranteed ≤ FCFS ≤ Public/);

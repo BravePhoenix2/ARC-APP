@@ -8,13 +8,14 @@ import { privyWagmiConfig, wagmiConfig } from "@/lib/wagmiConfig";
 import { arcChain } from "@/lib/arcConfig";
 import { privyAppId, privyClientId } from "@/lib/privyClient";
 import PrivyAuthProvider, { UnconfiguredPrivyAuthProvider } from "@/components/PrivyAuthProvider";
+import PrivyTransactionProvider from "@/components/PrivyTransactionProvider";
 import { AppAccessGate } from "@/components/AppEntry";
 
 const privyConfig = {
   loginMethods: ["email", "wallet"],
   supportedChains: [arcChain],
   defaultChain: arcChain,
-  embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
+  embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, showWalletUIs: true, priceDisplay: { primary: "native-token", secondary: null } },
   appearance: {
     theme: "dark",
     accentColor: "#F14B94",
@@ -27,7 +28,7 @@ export default function WalletProviders({ children }: { children: ReactNode }) {
   if (privyAppId) {
     return <PrivyProvider appId={privyAppId} clientId={privyClientId} config={privyConfig}>
       <PrivyWagmiProvider config={privyWagmiConfig}>
-        <PrivyAuthProvider><AppAccessGate>{children}</AppAccessGate></PrivyAuthProvider>
+        <PrivyAuthProvider><PrivyTransactionProvider><AppAccessGate>{children}</AppAccessGate></PrivyTransactionProvider></PrivyAuthProvider>
       </PrivyWagmiProvider>
     </PrivyProvider>;
   }

@@ -72,6 +72,17 @@ export const factoryAbi = parseAbi([
 ]);
 
 export const collectionAbi = parseAbi([
+  "error IncorrectPayment()",
+  "error ExceedsWalletLimit()",
+  "error ExceedsMaxSupply()",
+  "error InvalidQuantity()",
+  "error MintingNotStarted()",
+  "error InvalidSupplyReduction()",
+  "error MintingIsClosed()",
+  "error PhaseNotOpen()",
+  "error NotAllowlisted()",
+  "error PhaseLimitExceeded()",
+  "error OwnableUnauthorizedAccount(address account)",
   "function supportsEarlyMintClose() pure returns (bool)",
   "function supportsMintManagement() pure returns (bool)",
   "function mintClosed() view returns (bool)",
@@ -167,13 +178,33 @@ export function minimumUsdcBid(highest: bigint, reserve: bigint): bigint {
 export function transactionError(cause: unknown): string {
   const seen = new Set<unknown>();
   let error = cause;
+  const messages: string[] = [];
+  const reverts: Record<string, string> = {
+    IncorrectPayment: "The mint price changed or could not be verified. Refresh the collection price and try again.",
+    ExceedsWalletLimit: "This quantity exceeds your wallet’s mint limit.",
+    ExceedsMaxSupply: "There are not enough tokens left to mint this quantity.",
+    InvalidQuantity: "Enter a valid whole number of tokens to mint.",
+    InvalidSupplyReduction: "The new supply must be lower than the current supply and cover all minted and reserved tokens.",
+    MintingIsClosed: "The creator has closed minting for this collection.",
+    MintingNotStarted: "Minting has not opened yet.",
+    PhaseNotOpen: "This mint phase is not open. Refresh the collection and try again.",
+    NotAllowlisted: "This wallet does not have access to the current mint phase.",
+    PhaseLimitExceeded: "This quantity exceeds your allocation for the current mint phase.",
+    OwnableUnauthorizedAccount: "Select the creator wallet that owns this collection.",
+  };
   while (error && typeof error === "object" && !seen.has(error)) {
     seen.add(error);
-    const detail = error as { code?: number; name?: string; shortMessage?: string; cause?: unknown };
-    if (detail.code === 4001 || detail.name === "UserRejectedRequestError") return "Transaction cancelled. You can try again when you are ready.";
-    if (detail.cause) { error = detail.cause; continue; }
-    if (detail.shortMessage) return detail.shortMessage;
-    break;
+    const detail = error as { code?: number | string; name?: string; message?: string; shortMessage?: string; details?: string; data?: { errorName?: string }; cause?: unknown };
+    if (detail.code === 4001 || detail.code === "user_rejected_request" || detail.name === "UserRejectedRequestError") return "Transaction cancelled. You can try again when you are ready.";
+    if (detail.data?.errorName && reverts[detail.data.errorName]) return reverts[detail.data.errorName];
+    for (const message of [detail.shortMessage, detail.details, detail.message]) if (typeof message === "string") messages.push(message);
+    error = detail.cause;
   }
-  return cause instanceof Error ? ("shortMessage" in cause ? String(cause.shortMessage) : cause.message) : "The transaction could not be completed. Please try again.";
+  const all = messages.join(" ");
+  if (/request exceeds defined limit|rate.?limit|too many requests|\b429\b|request limit reached/i.test(all)) return "Arc’s RPC is busy. Wait a moment, then try again.";
+  if (/insufficient funds|insufficient balance|exceeds the balance/i.test(all)) return "Your wallet needs more test USDC for this transaction and network gas.";
+  if (/timed? ?out|timeout|failed to fetch|network error|http request failed/i.test(all)) return "Arc could not be reached. Check your connection and try again.";
+  for (const [name, message] of Object.entries(reverts)) if (all.includes(name)) return message;
+  const message = messages.find((value) => !/unknown rpc|internal json.rpc|internal error/i.test(value));
+  return message?.split("\n")[0].slice(0, 240) || "The wallet could not complete the request. Check its transaction activity before trying again.";
 }

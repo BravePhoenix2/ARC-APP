@@ -171,7 +171,7 @@ export default function ArtCheckout({ id }: { id: string }) {
             {orderQuery.isError && <p role="alert" className="mt-3 text-xs">Couldn’t load saved delivery details. <button type="button" className="underline" onClick={() => void orderQuery.refetch()}>Retry</button></p>}
             {seller && !purchased && !cancelled && <button type="button" className="mt-4 text-xs font-semibold underline" disabled={!canAct} onClick={() => void tx.run((write) => write({ address: market!, abi: artMarketAbi, functionName: "cancelListing", args: [BigInt(art.artListingId!)], chainId: arcChain.id }), refresh)}>Cancel checkout listing</button>}
             {!!chain.data?.proceeds && <button type="button" className={`${button} mt-4`} disabled={!canAct} onClick={() => void tx.run((write) => write({ address: market!, abi: artMarketAbi, functionName: "withdraw", args: [tx.address!], chainId: arcChain.id }), refresh)}>Withdraw {displayUsdc(chain.data!.proceeds)} USDC proceeds</button>}
-          </section><div className="mt-5"><TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} /></div>
+          </section><div className="mt-5"><TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} phase={tx.phase} unresolved={tx.unresolved} onCheck={tx.checkStatus} onClearCancelled={tx.clearCancelledRequest} /></div>
         </div>
       </div>}
   </div></main>;

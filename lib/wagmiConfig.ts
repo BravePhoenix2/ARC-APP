@@ -25,8 +25,9 @@ const browserConnectors = [
 
 export const wagmiConfig = createConfig({
   chains: [arcChain],
+  batch: { multicall: { wait: 30, batchSize: 4096 } },
   transports: {
-    [arcChain.id]: http(arcConfig.rpcUrl),
+    [arcChain.id]: http(arcConfig.rpcUrl, { timeout: 12_000, retryCount: 2, retryDelay: 1_000 }),
   },
   connectors: browserConnectors,
   multiInjectedProviderDiscovery: true,
@@ -41,7 +42,8 @@ export const wagmiConfig = createConfig({
 // wagmi's independent discovery and reconnection so both stay in sync.
 export const privyWagmiConfig = createPrivyConfig({
   chains: [arcChain],
-  transports: { [arcChain.id]: http(arcConfig.rpcUrl) },
+  batch: { multicall: { wait: 30, batchSize: 4096 } },
+  transports: { [arcChain.id]: http(arcConfig.rpcUrl, { timeout: 12_000, retryCount: 2, retryDelay: 1_000 }) },
   ssr: true,
 });
 

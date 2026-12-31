@@ -96,6 +96,6 @@ export default function PlatformRevenue() {
     <div className="mt-5 space-y-4">{sources.map((source) => <RevenueSource key={source.key} label={source.label} address={protocol[source.key]} tx={tx} mintFees={"mintFees" in source && source.mintFees} />)}</div>
     {previousHouses.length > 0 && <div className="mt-5 space-y-4">{previousHouses.map((address) => <RevenueSource key={address} label="Previous auction house fees" address={address} tx={tx} />)}</div>}
     {tx.isWrongNetwork && <button type="button" className={`${button} mt-5`} disabled={tx.pending} onClick={() => void tx.switchToArc()}>Switch to Arc Testnet</button>}
-    <div className="mt-4"><TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} /></div>
+    <div className="mt-4"><TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} phase={tx.phase} unresolved={tx.unresolved} onCheck={tx.checkStatus} onClearCancelled={tx.clearCancelledRequest} /></div>
   </section>;
 }

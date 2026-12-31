@@ -4,6 +4,15 @@ import { factoryAbi, platformFeeAbi } from "@/lib/protocol";
 export type PlatformFeeTerms = { legacy: boolean; bps: bigint; recipient: Address | null };
 export type PlatformFeeClient = Pick<PublicClient, "readContract" | "getCode">;
 
+/** Only a missing interface means an older deployment; RPC failures must surface. */
+export async function readMintCapability(client: Pick<PublicClient, "readContract">, address: Address, functionName: "supportsMintManagement" | "supportsEarlyMintClose"): Promise<boolean> {
+  try { return await client.readContract({ address, abi: factoryAbi, functionName }); }
+  catch (error) {
+    if (isMissingPlatformFeeInterface(error)) return false;
+    throw error;
+  }
+}
+
 /** Older studio factories create collections without a buyer mint surcharge. */
 export async function readMintSurchargeBps(client: Pick<PublicClient, "readContract">, address: Address): Promise<bigint> {
   let supported: boolean;

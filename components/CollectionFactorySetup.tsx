@@ -69,6 +69,6 @@ export default function CollectionFactorySetup({ itemId, recipient, feeBps, surc
     <p className="text-xs leading-6 text-[var(--muted-text)]">This collection needs the current mint controls. Enable them once with your creator wallet to use ordered phase prices, end minting early and open resale listings and offers. This setup uses network gas; the collection creation fee is 2 test USDC.</p>
     <button type="button" className="gallery-button px-4 py-3 text-xs text-white disabled:opacity-40" disabled={disabled || tx.pending || saving || !!recovery.record || (account.walletAddress ? !recovery.ready : false)} onClick={() => void enable()}>{tx.pending || saving ? "Enabling collection controls…" : !account.authenticated ? "Sign in to enable controls" : !tx.isConnected ? "Connect wallet to enable controls" : "Enable collection controls"}</button>
     <RegistrationRecovery operation="factory setup" hash={recovery.record?.hash || null} busy={tx.pending || saving} disabled={!account.walletAddress || tx.isWrongNetwork} storageUnavailable={recovery.storageUnavailable} onRecover={async (value) => { await attach(value); }} />
-    <TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} />
+    <TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} phase={tx.phase} unresolved={tx.unresolved} onCheck={tx.checkStatus} onClearCancelled={tx.clearCancelledRequest} />
   </section>;
 }

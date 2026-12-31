@@ -132,6 +132,6 @@ export default function NftTrading({ nft, registry, kind, mintPrice }: { nft: Ad
       {!!state.sales.length && <div className="space-y-3"><h3 className="text-lg">Recent sales</h3>{state.sales.map((sale, index) => <p key={`${sale.soldAt}:${index}`} className="text-xs text-[var(--muted-text)]">Token #{sale.tokenId.toString()} · {sale.quantity.toString()} sold for {displayUsdc(sale.unitPrice)} USDC each · {new Date(Number(sale.soldAt) * 1000).toLocaleString()}</p>)}</div>}
     </>}
     {tx.isWrongNetwork && <button type="button" className={button} onClick={() => void tx.switchToArc()}>Switch to Arc Testnet</button>}
-    <TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} />
+    <TransactionStatus pending={tx.pending} error={tx.error} hash={tx.hash} phase={tx.phase} unresolved={tx.unresolved} onCheck={tx.checkStatus} onClearCancelled={tx.clearCancelledRequest} />
   </section>;
 }

@@ -18,6 +18,14 @@ test("wallet rejection is recognized through wrapped provider errors", () => {
   assert.match(transactionError({ cause: { cause: { code: 4001 } } }), /cancelled/i);
 });
 
+test("nested RPC failures explain rate limits, insufficient native USDC and decoded mint reverts", () => {
+  assert.match(transactionError({ message: "An unknown RPC error occurred.", cause: { message: "Request exceeds defined limit." } }), /RPC is busy/);
+  assert.match(transactionError({ cause: { message: "insufficient funds for gas * price + value" } }), /more test USDC/);
+  assert.match(transactionError({ cause: { data: { errorName: "IncorrectPayment" } } }), /mint price/);
+  assert.match(transactionError({ cause: { data: { errorName: "InvalidSupplyReduction" } } }), /minted and reserved/);
+  assert.match(transactionError({ message: "Request timed out" }), /could not be reached/);
+});
+
 test("minimum bids round upward to input precision and tiny rewards remain visible", () => {
   assert.equal(minimumUsdcBid(usdcAmount("1.000001"), usdcAmount("1")), usdcAmount("1.050002"));
   assert.equal(minimumUsdcBid(BigInt(0), usdcAmount("1")), usdcAmount("1"));
