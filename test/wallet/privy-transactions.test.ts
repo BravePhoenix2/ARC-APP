@@ -43,7 +43,13 @@ test("the native Privy prompt pins Arc, the selected wallet, the exact payment a
   await act(async () => { renderer = create(React.createElement(Harness)); });
   assert.equal(await value!.send(request, wallet), hash);
   assert.deepEqual(switched, [5042002]);
-  assert.deepEqual(sent, [{ input: { method: "eth_sendTransaction", params: [{ from: wallet, to: contract, data: request.data, value: "0x1" }] }, options: {} }]);
+  assert.deepEqual(sent, [{ input: { method: "eth_sendTransaction", params: [{ from: wallet, to: contract, data: request.data, value: "0x1", gas: "0x186a0" }] }, options: {} }]);
+});
+
+test("accepts a transaction hash wrapped by a Privy provider response", async () => {
+  sendTransactionImpl = async () => ({ hash });
+  await act(async () => { renderer = create(React.createElement(Harness)); });
+  assert.equal(await value!.send(request, wallet), hash);
 });
 
 test("a stale Privy sender cannot sign after the account changes", async () => {

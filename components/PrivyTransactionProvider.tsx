@@ -7,6 +7,18 @@ import { useArtiqAccount } from "@/hooks/useArtiqAccount";
 import { EmbeddedTransactionContext, type EmbeddedTransaction } from "@/hooks/useEmbeddedTransaction";
 import { arcChain } from "@/lib/arcConfig";
 
+const transactionHashPattern = /^0x[a-fA-F0-9]{64}$/;
+
+function extractTransactionHash(value: unknown): `0x${string}` | null {
+  if (typeof value === "string" && transactionHashPattern.test(value)) return value as `0x${string}`;
+  if (!value || typeof value !== "object") return null;
+  for (const key of ["hash", "transactionHash", "result"]) {
+    const candidate = (value as Record<string, unknown>)[key];
+    if (typeof candidate === "string" && transactionHashPattern.test(candidate)) return candidate as `0x${string}`;
+  }
+  return null;
+}
+
 /** Mount only inside PrivyProvider. Embedded wallets use Privy's own approval flow. */
 export default function PrivyTransactionProvider({ children }: { children: ReactNode }) {
   const { wallets, ready } = useWallets();
@@ -37,7 +49,7 @@ export default function PrivyTransactionProvider({ children }: { children: React
     const provider = await embedded.getEthereumProvider();
     const request = provider.request({
       method: "eth_sendTransaction",
-      params: [{ from: wallet, to: transaction.to, data: transaction.data, value: `0x${transaction.value.toString(16)}` }],
+      params: [{ from: wallet, to: transaction.to, data: transaction.data, value: `0x${transaction.value.toString(16)}`, gas: `0x${transaction.gas.toString(16)}` }],
     }) as Promise<unknown>;
     // Privy can close its sheet without settling the promise when the embedded
     // wallet rejects the request before it reaches the approval screen. Detect
@@ -62,8 +74,9 @@ export default function PrivyTransactionProvider({ children }: { children: React
     });
     void request.catch(() => undefined);
     const result = await Promise.race([request, modalClosed]);
-    if (typeof result !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(result)) throw new Error("Privy did not return a valid transaction hash. Check your wallet activity before retrying.");
-    return result as `0x${string}`;
+    const hash = extractTransactionHash(result);
+    if (!hash) throw new Error("Privy did not return a valid transaction hash. Check your wallet activity before retrying.");
+    return hash;
   }
 
   return <EmbeddedTransactionContext.Provider value={{ ready, address: embedded?.address ?? null, send }}>{children}</EmbeddedTransactionContext.Provider>;
