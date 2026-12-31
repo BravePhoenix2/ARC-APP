@@ -12,10 +12,11 @@ import PrivyTransactionProvider from "@/components/PrivyTransactionProvider";
 import { AppAccessGate } from "@/components/AppEntry";
 
 const privyConfig = {
-  loginMethods: ["email", "wallet"],
+  loginMethods: ["email"],
   supportedChains: [arcChain],
   defaultChain: arcChain,
   embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, showWalletUIs: true, priceDisplay: { primary: "native-token", secondary: null } },
+  externalWallets: { disableAllExternalWallets: true },
   appearance: {
     theme: "dark",
     accentColor: "#F14B94",

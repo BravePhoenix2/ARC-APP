@@ -21,7 +21,9 @@ export function useProtocolTransaction() {
   const embedded = useEmbeddedTransaction();
   const client = usePublicClient({ chainId: arcChain.id });
   const { writeContractAsync } = useWriteContract();
-  const contextKey = JSON.stringify([account.identity ?? null, wallet.address?.toLowerCase() ?? null, arcChain.id]);
+  const effectiveAddress = (wallet.address ?? embedded?.address ?? null) as Address | null;
+  const effectiveConnected = wallet.isConnected || Boolean(embedded?.address);
+  const contextKey = JSON.stringify([account.identity ?? null, effectiveAddress?.toLowerCase() ?? null, arcChain.id]);
   const storageKey = `artiq:protocol-request:v1:${contextKey}`;
   const currentContext = useRef(contextKey); currentContext.current = contextKey;
   const active = useRef(false);
@@ -36,11 +38,11 @@ export function useProtocolTransaction() {
   useEffect(() => {
     let request: PendingProtocolRequest | null = null;
     try { request = readProtocolRequest(localStorage.getItem(storageKey)); } catch { /* Memory recovery still works when browser storage is disabled. */ }
-    if (request && request.from.toLowerCase() === wallet.address?.toLowerCase()) {
+    if (request && request.from.toLowerCase() === effectiveAddress?.toLowerCase()) {
       tracked.current = { key: contextKey, request };
       setFeedback({ key: contextKey, hash: request.hash ?? null, error: "Check your previous wallet request before sending another transaction.", request });
     }
-  }, [contextKey, storageKey, wallet.address]);
+  }, [contextKey, storageKey, effectiveAddress]);
 
   function setError(value: string) {
     if (currentContext.current === contextKey) setFeedback((current) => ({ key: contextKey, error: value, hash: current.key === contextKey ? current.hash : null, request: current.key === contextKey ? current.request : null }));
@@ -125,17 +127,17 @@ export function useProtocolTransaction() {
     try { saved = readProtocolRequest(localStorage.getItem(storageKey)) ?? saved; } catch { /* Use memory. */ }
     if (saved) { saveRequest(saved); setError("Check your previous wallet request before sending another transaction."); return; }
     if (!protocol.isTestnet) { setError("These new features are available on Arc Testnet only."); return; }
-    if (!wallet.isConnected || !wallet.address) { setError("Sign in and select a wallet to continue."); return; }
+    if (!effectiveConnected || !effectiveAddress) { setError("Sign in with your embedded Privy wallet to continue."); return; }
     if (!client) { setError("Arc is unavailable. Please try again."); return; }
     active.current = true; setPending(true); setPhase("checking");
     if (currentContext.current === contextKey) setFeedback({ key: contextKey, error: "", hash: null, request: null });
     let request: PendingProtocolRequest | undefined;
     try {
-      if (wallet.isWrongNetwork) { await wallet.switchToArc(); return; }
+      if (wallet.isWrongNetwork && !embedded) { await wallet.switchToArc(); return; }
       const forwardWrite = writeContractAsync as (parameters: Parameters<typeof writeContractAsync>[0]) => ReturnType<typeof writeContractAsync>;
       const guardedWrite = (async (parameters: Parameters<typeof writeContractAsync>[0]) => {
         assertContext();
-        const from = wallet.address as Address;
+        const from = effectiveAddress as Address;
         const suppliedAccount = typeof parameters.account === "string" ? parameters.account : parameters.account?.address;
         if ((suppliedAccount && suppliedAccount.toLowerCase() !== from.toLowerCase()) || (parameters.chainId && parameters.chainId !== arcChain.id)) throw new Error("The transaction does not match your selected wallet or Arc Testnet.");
         if (embedded && !embedded.ready) throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
@@ -182,5 +184,5 @@ export function useProtocolTransaction() {
       setError(`${transactionError(cause)}${uncertain ? " Check your wallet’s activity before retrying. Verify any submitted transaction hash below." : ""}`);
     } finally { active.current = false; setPending(false); }
   }
-  return { ...wallet, client, run, pending, phase, unresolved, error, hash, setError, checkStatus, clearCancelledRequest };
+  return { ...wallet, address: effectiveAddress ?? undefined, isConnected: effectiveConnected, client, run, pending, phase, unresolved, error, hash, setError, checkStatus, clearCancelledRequest };
 }

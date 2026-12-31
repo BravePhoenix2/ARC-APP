@@ -1,6 +1,6 @@
 "use client";
 
-import { useModalStatus, useSendTransaction, useWallets } from "@privy-io/react-auth";
+import { useModalStatus, useWallets } from "@privy-io/react-auth";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { useArtiqAccount } from "@/hooks/useArtiqAccount";
@@ -10,7 +10,6 @@ import { arcChain } from "@/lib/arcConfig";
 /** Mount only inside PrivyProvider. Embedded wallets use Privy's own approval flow. */
 export default function PrivyTransactionProvider({ children }: { children: ReactNode }) {
   const { wallets, ready } = useWallets();
-  const { sendTransaction } = useSendTransaction();
   const { isOpen: privyModalOpen } = useModalStatus();
   const { address } = useAccount();
   const account = useArtiqAccount();
@@ -18,21 +17,28 @@ export default function PrivyTransactionProvider({ children }: { children: React
   const modalOpen = useRef(privyModalOpen);
   current.current = { address, identity: account.identity, verifiedWallet: account.walletAddress };
   useEffect(() => { modalOpen.current = privyModalOpen; }, [privyModalOpen]);
-  const embedded = wallets.find((wallet) => wallet.walletClientType === "privy" && wallet.address.toLowerCase() === address?.toLowerCase());
+  const embedded = wallets.find((wallet) =>
+    (wallet.walletClientType === "privy" || wallet.walletClientType === "privy-v2") &&
+    wallet.address.toLowerCase() === (account.walletAddress || address || "").toLowerCase());
 
   async function send(transaction: EmbeddedTransaction, wallet: string) {
-    if (!ready || !embedded || embedded.address.toLowerCase() !== wallet.toLowerCase()) throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
+    if (!ready) throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
+    if (!embedded || embedded.address.toLowerCase() !== wallet.toLowerCase()) {
+      if (!account.authenticated || account.walletAddress?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Sign in again to verify this Privy wallet.");
+      throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
+    }
     if (!account.authenticated || account.walletAddress?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Sign in again to verify this Privy wallet.");
     if (transaction.chainId !== arcChain.id) throw new Error("Select Arc Testnet before continuing.");
     if (current.current.identity !== account.identity || current.current.address?.toLowerCase() !== wallet.toLowerCase() || current.current.verifiedWallet?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Your account or wallet changed. Return to the original wallet before continuing.");
-    // Keep this request identical to the standalone Privy flow that created the
-    // showcase contracts. Privy estimates gas for embedded wallets; passing a
-    // client-side gasLimit can make its approval modal close before rendering.
+    // Use the selected embedded wallet's Privy provider directly. This avoids
+    // routing a Privy wallet through the browser-wallet connector and lets the
+    // provider own the approval UI and gas estimation.
     await embedded.switchChain(arcChain.id);
-    const request = sendTransaction({ from: wallet, to: transaction.to, data: transaction.data, value: transaction.value, chainId: transaction.chainId }, {
-      address: wallet,
-      uiOptions: { showWalletUIs: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" },
-    });
+    const provider = await embedded.getEthereumProvider();
+    const request = provider.request({
+      method: "eth_sendTransaction",
+      params: [{ from: wallet, to: transaction.to, data: transaction.data, value: `0x${transaction.value.toString(16)}` }],
+    }) as Promise<unknown>;
     // Privy can close its sheet without settling the promise when the embedded
     // wallet rejects the request before it reaches the approval screen. Detect
     // that transition so the page unblocks; the caller has already saved the
@@ -56,7 +62,8 @@ export default function PrivyTransactionProvider({ children }: { children: React
     });
     void request.catch(() => undefined);
     const result = await Promise.race([request, modalClosed]);
-    return result.hash;
+    if (typeof result !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(result)) throw new Error("Privy did not return a valid transaction hash. Check your wallet activity before retrying.");
+    return result as `0x${string}`;
   }
 
   return <EmbeddedTransactionContext.Provider value={{ ready, address: embedded?.address ?? null, send }}>{children}</EmbeddedTransactionContext.Provider>;
