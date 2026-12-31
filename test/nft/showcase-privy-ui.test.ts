@@ -52,6 +52,8 @@ let nextCount: number;
 const user = { id: "did:privy:operator", email: { address: "operator@example.com" }, linkedAccounts: [{ type: "wallet", chainType: "ethereum", address: owner }, { type: "wallet", chainType: "ethereum", address: recipient }] };
 const deps: Record<string, unknown> = {
   "@privy-io/react-auth": {
+    getIdentityToken: async () => "signed-privy-identity-token",
+    useIdentityToken: () => ({ identityToken: "observed-privy-identity-token" }),
     usePrivy: () => ({ ready: true, authenticated, user: authenticated ? user : null, login: (options: unknown) => { logins.push(options); }, logout: async () => {}, getAccessToken: async () => "verified-privy-access-token" }),
     useWallets: () => ({ ready: true, wallets: available }),
     useCreateWallet: () => ({ createWallet: async () => { created++; } }),
@@ -77,7 +79,7 @@ test("sign-in opens Privy email authentication without an injected wallet", asyn
 test("the activation screen offers embedded Privy wallets and routes approvals through Privy", async () => {
   await render(); assert.equal(renderer!.root.findAllByType("option").length, 1); assert.equal(renderer!.root.findByType("option").props.value, owner);
   await act(async () => button("Use this Privy wallet").props.onClick());
-  assert.deepEqual(requests[0], { path: "connect", body: { wallet: owner, accessToken: "verified-privy-access-token" } });
+  assert.deepEqual(requests[0], { path: "connect", body: { wallet: owner, accessToken: "verified-privy-access-token", identityToken: "signed-privy-identity-token" } });
   await act(async () => renderer!.root.findByType("input").props.onChange({ target: { checked: true } }));
   await act(async () => button("Create collections and open minting").props.onClick());
   assert.equal(writes.length, 1); assert.match(JSON.stringify(renderer!.toJSON()), /All eight collections are live/);
@@ -85,4 +87,11 @@ test("the activation screen offers embedded Privy wallets and routes approvals t
 
 test("an account without an embedded wallet can create its Privy wallet", async () => {
   available = []; await render(); await act(async () => button("Create Privy wallet").props.onClick()); assert.equal(created, 1); assert.equal(writes.length, 0);
+});
+
+test("a restored Privy sign-in verifies once without starting any wallet transaction", async () => {
+  await act(async () => { renderer = create(React.createElement(Activation, { initial: state, api, autoVerify: true })); });
+  assert.equal(requests.filter((request) => request.path === "connect").length, 1);
+  assert.equal(writes.length, 0);
+  assert.match(JSON.stringify(renderer!.toJSON()), /Privy wallet verified/);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
-import { verifyPrivyShowcaseIdentity } from "../../lib/privyShowcaseIdentity";
+import { PrivyShowcaseVerificationError, verifyPrivyShowcaseIdentity } from "../../lib/privyShowcaseIdentity";
 
 const appId = "clprivyshowcasetest00000001";
 const privyDid = "did:privy:showcase-test-user";
@@ -46,4 +46,31 @@ test("provider errors and oversized profiles fail closed without echoing access 
   for (const response of [new Response("Unavailable", { status: 503 }), new Response("x", { headers: { "content-length": "999999" } }), new Response("x".repeat(65_537))]) {
     await assert.rejects(verifyPrivyShowcaseIdentity({ accessToken, walletAddress: wallet }, { appId }, { keys, fetch: async () => response }), (error: Error) => { assert.equal(error.message.includes(accessToken), false); return true; });
   }
+});
+
+test("signed identity proofs verify the wallet without calling an unavailable profile API", async () => {
+  const accessToken = await token();
+  const expiry = Math.floor(Date.now() / 1000) + 120;
+  const identityToken = await token({ sid: undefined, exp: expiry, linked_accounts: JSON.stringify([linked({ latest_verified_at: undefined, lv: Math.floor(Date.now() / 1000) - 1, user_can_sign: undefined })]) });
+  let requests = 0;
+  const identity = await verifyPrivyShowcaseIdentity({ accessToken, identityToken, walletAddress: wallet }, { appId }, { keys, fetch: async () => { requests++; return new Response(null, { status: 403 }); } });
+  assert.equal(identity.privyDid, privyDid); assert.equal(identity.walletAddress, wallet); assert.equal(identity.expiresAt, expiry * 1000); assert.equal(requests, 0);
+});
+
+test("invalid, expired, foreign and mismatched identity proofs cannot downgrade to a profile lookup", async () => {
+  const attacker = await generateKeyPair("ES256");
+  const claims = { linked_accounts: JSON.stringify([linked()]) };
+  const accessToken = await token();
+  for (const identityToken of ["invalid", await token(claims, attacker.privateKey), await token({ ...claims, sub: "did:privy:another-user" }), await token({ ...claims, aud: "foreign-app" }), await token({ ...claims, exp: Math.floor(Date.now() / 1000) - 1 }), await token({ linked_accounts: "malformed" }), await token({ linked_accounts: JSON.stringify([linked({ wallet_client_type: "metamask", connector_type: "embedded" })]) })]) {
+    const view = fixture(); await assert.rejects(verifyPrivyShowcaseIdentity({ accessToken, identityToken, walletAddress: wallet }, { appId }, { keys, fetch: view.fetcher })); assert.equal(view.requests.length, 0);
+  }
+});
+
+test("profile rate limits keep the sign-in and return safe retry diagnostics", async () => {
+  const diagnostics: unknown[] = [];
+  const accessToken = await token();
+  await assert.rejects(verifyPrivyShowcaseIdentity({ accessToken, walletAddress: wallet }, { appId }, { keys, fetch: async () => new Response(null, { status: 429, headers: { "Retry-After": "45" } }), onDiagnostic: (value) => { diagnostics.push(value); } }), (error: PrivyShowcaseVerificationError) => {
+    assert.equal(error.status, 429); assert.equal(error.retryAfterSeconds, 45); assert.equal(error.code, "PRIVY_PROFILE_UNAVAILABLE"); assert.match(error.message, /sign-in is preserved/); assert.doesNotMatch(error.message, /Sign in again/); return true;
+  });
+  assert.deepEqual(diagnostics, [{ stage: "profile", reason: "http-status", upstreamStatus: 429 }]); assert.equal(JSON.stringify(diagnostics).includes(accessToken), false);
 });

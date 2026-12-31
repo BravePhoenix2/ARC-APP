@@ -12,7 +12,7 @@ import { databaseConfiguration } from "../lib/databaseConfig";
 import { postgresConnectionConfiguration } from "../lib/databaseTls";
 import { canonicalAppOrigin } from "../lib/itemMetadata";
 import { COLLECTION_CREATION_FEE } from "../lib/protocol";
-import { verifyPrivyShowcaseIdentity, type PrivyShowcaseIdentity } from "../lib/privyShowcaseIdentity";
+import { PrivyShowcaseVerificationError, verifyPrivyShowcaseIdentity, type PrivyShowcaseIdentity } from "../lib/privyShowcaseIdentity";
 import { showcaseCreators, showcaseItems } from "../prisma/seedCatalog";
 import { liveShowcaseDescription, showcaseCollectionPlan, showcaseFactoryTransaction, showcaseFeeTransaction, showcaseMintTransaction, showcaseNftIds, verifiedShowcaseTransaction, verifyShowcaseCollection, verifyShowcaseFactory, type ActivationTransaction, type ShowcaseActivationItem } from "../lib/showcaseActivation";
 
@@ -33,7 +33,9 @@ const rpc = createPublicClient({ chain: arcChain, transport: http(undefined, { t
 // This exact localhost origin is already allowed by the project's Privy app.
 const port = 3000;
 const localOrigin = `http://127.0.0.1:${port}`;
-const token = randomBytes(32).toString("hex");
+const tokenPath = `${journalPath}.access`;
+const savedToken = existsSync(tokenPath) ? readFileSync(tokenPath, "utf8").trim() : "";
+const token = /^[a-f0-9]{64}$/.test(savedToken) ? savedToken : randomBytes(32).toString("hex");
 const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() || "";
 const privyClientId = process.env.NEXT_PUBLIC_PRIVY_CLIENT_ID?.trim() || undefined;
 let verifiedIdentity: PrivyShowcaseIdentity | undefined;
@@ -154,7 +156,7 @@ async function next() {
   return { kind: "complete", label: "All eight collections are live and ready for minting.", state: await publicState() };
 }
 function reply(response: ServerResponse, status: number, value: unknown) { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }); response.end(JSON.stringify(value)); }
-async function body(request: IncomingMessage) { let bytes = 0; const chunks: Buffer[] = []; for await (const value of request) { const chunk = Buffer.from(value); bytes += chunk.length; if (bytes > 20_480) throw new Error("Request too large."); chunks.push(chunk); } return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+async function body(request: IncomingMessage) { let bytes = 0; const chunks: Buffer[] = []; for await (const value of request) { const chunk = Buffer.from(value); bytes += chunk.length; if (bytes > 49_152) throw new Error("Request too large."); chunks.push(chunk); } return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
 function authorized(request: IncomingMessage) { const value = request.headers["x-artic-activation"]; return typeof value === "string" && value.length === token.length && timingSafeEqual(Buffer.from(value), Buffer.from(token)); }
 async function handle(request: IncomingMessage, response: ServerResponse) {
   if (request.headers.host !== `127.0.0.1:${port}`) return reply(response, 403, { error: "Use the local activation address." });
@@ -170,7 +172,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   try {
     const input = await body(request);
     if (request.url === "/api/connect") {
-      const identity = await verifyPrivyShowcaseIdentity({ accessToken: input.accessToken, walletAddress: input.wallet }, { appId: privyAppId, clientId: privyClientId });
+      const identity = await verifyPrivyShowcaseIdentity({ accessToken: input.accessToken, identityToken: input.identityToken, walletAddress: input.wallet }, { appId: privyAppId, clientId: privyClientId }, { onDiagnostic: (diagnostic) => console.error(JSON.stringify({ event: "privy_showcase_verification", ...diagnostic })) });
       const wallet = getAddress(identity.walletAddress);
       if (journal.owner && journal.owner.toLowerCase() !== wallet.toLowerCase() && (journal.factoryHash || journal.requested || Object.values(journal.items).some((item) => item.feeHash || item.deploymentHash))) throw new Error("Resume with the wallet that started this activation.");
       if (journal.ownerPrivyDid && journal.ownerPrivyDid !== identity.privyDid && (journal.factoryHash || journal.requested)) throw new Error("Resume with the Privy account that started this activation.");
@@ -200,6 +202,7 @@ async function main() {
   console.log(JSON.stringify({ mode: process.argv.includes("--serve") ? "wallet" : "preview", collections: items.map((item) => ({ id: item.id, title: item.title, priceUsdc: item.mintPriceUsdc, supply: item.maxSupply, walletLimit: showcaseCollectionPlan(item, origin).maxPerWallet, deployed: !!item.contractAddress })), creationFeesUsdc: items.filter((item) => !item.paymentHash).length * 2, walletSignatureRequired: true }, null, 2));
   if (!process.argv.includes("--serve")) return pool.end();
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(privyAppId)) throw new Error("Configure Privy before opening the signing page.");
+  writeFileSync(tokenPath, token, { mode: 0o600 });
   await Promise.all(items.filter((item) => !item.contractAddress).map(metadata));
   const directory = mkdtempSync(join(tmpdir(), "artic-showcase-privy-"));
   const publicEnvironment = Object.fromEntries(["NEXT_PUBLIC_ARC_CHAIN_ID", "NEXT_PUBLIC_ARC_RPC_URL", "NEXT_PUBLIC_ARC_BLOCK_EXPLORER_URL", "NEXT_PUBLIC_ARC_USDC_SYMBOL"].map((key) => [`process.env.${key}`, process.env[key] === undefined ? "undefined" : JSON.stringify(process.env[key])]));
@@ -208,6 +211,7 @@ async function main() {
   console.log(`Privy browser assets: ${directory}`);
   if (journal.factoryHash && journal.factory && journal.owner) await verifyShowcaseFactory(rpc, journal.factoryHash, journal.owner, recipient);
   const server = createServer((request, response) => { void handle(request, response).catch((error: unknown) => {
+    if (error instanceof PrivyShowcaseVerificationError) { if (error.retryAfterSeconds) response.setHeader("Retry-After", String(error.retryAfterSeconds)); return reply(response, error.status, { error: error.message, code: error.code, retryAfterSeconds: error.retryAfterSeconds }); }
     const detail = error as { shortMessage?: string; message?: string };
     reply(response, 400, { error: (detail.shortMessage || detail.message || "Activation could not continue. Saved transaction hashes are retained.").replace(/postgres(?:ql)?:\/\/\S+/g, "[database]").slice(0, 500) });
   }); });

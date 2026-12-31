@@ -73,7 +73,8 @@ settings, sign in with Privy email and select your embedded Privy wallet. The pa
 uses `http://127.0.0.1:3000`, the localhost origin allowed by the existing Privy app.
 Privy
 shows every transaction approval; a browser wallet extension is not required.
-The server verifies the Privy session and embedded-wallet link before activation,
+The server verifies the Privy access token and signed identity token before activation,
+using an authenticated profile lookup only when no identity token is available,
 and assigns the collections to that verified Privy account. The tool creates
 one current NFT factory, verifies each 2 test USDC creation payment and collection
 receipt, and updates the live catalog after confirmation. Mint prices, supply, free

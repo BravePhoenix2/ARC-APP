@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCreateWallet, usePrivy, useSendTransaction, useWallets } from "@privy-io/react-auth";
+import { getIdentityToken, useCreateWallet, useIdentityToken, usePrivy, useSendTransaction, useWallets } from "@privy-io/react-auth";
 import { privyShowcaseRejected, submitPrivyShowcaseStep, type ShowcaseStep, type ShowcaseWalletState } from "@/lib/showcaseWalletClient";
 
 type Api = (path: string, body?: Record<string, unknown>) => Promise<unknown>;
-export default function PrivyShowcaseActivation({ initial, api }: { initial: ShowcaseWalletState; api: Api }) {
+export default function PrivyShowcaseActivation({ initial, api, autoVerify = false }: { initial: ShowcaseWalletState; api: Api; autoVerify?: boolean }) {
   const { ready, authenticated, user, login, logout, getAccessToken } = usePrivy();
+  const { identityToken: observedIdentityToken } = useIdentityToken();
   const { wallets, ready: walletsReady } = useWallets();
   const { createWallet } = useCreateWallet();
   const { sendTransaction } = useSendTransaction();
@@ -22,6 +23,8 @@ export default function PrivyShowcaseActivation({ initial, api }: { initial: Sho
   const pause = useRef(false);
   const mounted = useRef(true);
   const active = useRef(false);
+  const autoAttempt = useRef("");
+  const verifyCurrent = useRef<() => Promise<void>>(async () => {});
   const embedded = useMemo(() => wallets.filter((wallet) => wallet.walletClientType === "privy" && user?.linkedAccounts.some((account) => account.type === "wallet" && account.chainType === "ethereum" && account.address.toLowerCase() === wallet.address.toLowerCase())), [user, wallets]);
   const wallet = embedded.find((candidate) => candidate.address.toLowerCase() === address.toLowerCase());
   const identity = authenticated && user && wallet ? `${user.id}:${wallet.address.toLowerCase()}` : "";
@@ -38,19 +41,27 @@ export default function PrivyShowcaseActivation({ initial, api }: { initial: Sho
     assertIdentity(expected);
     await wallet.switchChain(5042002);
     const accessToken = await getAccessToken();
+    const identityToken = await getIdentityToken().catch(() => null) ?? observedIdentityToken;
     assertIdentity(expected);
     if (!accessToken) throw new Error("Sign in with Privy again before continuing.");
-    const next = await api("connect", { wallet: wallet.address, accessToken }) as ShowcaseWalletState;
+    const next = await api("connect", { wallet: wallet.address, accessToken, identityToken: identityToken || null }) as ShowcaseWalletState;
     assertIdentity(expected);
     setState(next); setAuthorized(expected);
   }
   async function connect() {
     if (!authenticated) { login({ loginMethods: ["email"] }); return; }
-    setError(""); setBusy(true);
+    setError(""); setBusy(true); setMessage("Verifying your Privy wallet…");
     try { await authorize(identity); setMessage("Privy wallet verified. Review the collection settings, then open minting."); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Privy sign-in could not be verified."); }
     finally { if (mounted.current) setBusy(false); }
   }
+  verifyCurrent.current = connect;
+  useEffect(() => {
+    if (!identity) { autoAttempt.current = ""; return; }
+    if (!autoVerify || !ready || !walletsReady || busy || authorized === identity || autoAttempt.current === identity) return;
+    autoAttempt.current = identity;
+    void verifyCurrent.current();
+  }, [autoVerify, ready, walletsReady, identity, busy, authorized]);
   async function createPrivyWallet() {
     setError(""); setBusy(true);
     try { await createWallet(); setMessage("Your Privy wallet is ready. Select it to continue."); }
