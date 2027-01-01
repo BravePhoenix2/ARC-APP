@@ -1,16 +1,14 @@
 "use client";
 
-import { useSignTransaction, useWallets } from "@privy-io/react-auth";
+import { useSendTransaction, useWallets } from "@privy-io/react-auth";
 import { useRef, type ReactNode } from "react";
-import { useAccount, usePublicClient } from "wagmi";
+import { useAccount } from "wagmi";
 import { useArtiqAccount } from "@/hooks/useArtiqAccount";
 import { EmbeddedTransactionContext, type EmbeddedTransaction } from "@/hooks/useEmbeddedTransaction";
 import { arcChain } from "@/lib/arcConfig";
 
 const HASH = /^0x[a-fA-F0-9]{64}$/;
-const HEX = /^0x[0-9a-fA-F]+$/;
 const PRIVY_APPROVAL_TIMEOUT = 90_000;
-const ARC_BROADCAST_TIMEOUT = 45_000;
 
 function timeout<T>(work: Promise<T>, milliseconds: number, message: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -18,15 +16,6 @@ function timeout<T>(work: Promise<T>, milliseconds: number, message: string): Pr
     work,
     new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); }),
   ]).finally(() => clearTimeout(timer));
-}
-
-function signedPayload(value: unknown): `0x${string}` | null {
-  const candidate = typeof value === "string"
-    ? value
-    : value && typeof value === "object"
-      ? (value as Record<string, unknown>).signature
-      : null;
-  return typeof candidate === "string" && HEX.test(candidate) ? candidate as `0x${string}` : null;
 }
 
 function transactionHash(value: unknown): `0x${string}` | null {
@@ -44,8 +33,7 @@ function transactionHash(value: unknown): `0x${string}` | null {
  */
 export default function PrivyTransactionProvider({ children }: { children: ReactNode }) {
   const { wallets, ready } = useWallets();
-  const { signTransaction } = useSignTransaction();
-  const client = usePublicClient({ chainId: arcChain.id });
+  const { sendTransaction } = useSendTransaction();
   const { address } = useAccount();
   const account = useArtiqAccount();
   const current = useRef({ address, identity: account.identity, verifiedWallet: account.walletAddress });
@@ -56,7 +44,6 @@ export default function PrivyTransactionProvider({ children }: { children: React
 
   async function send(transaction: EmbeddedTransaction, wallet: string) {
     if (!ready) throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
-    if (!client) throw new Error("Arc is unavailable. Please try again.");
     if (!embedded || embedded.address.toLowerCase() !== wallet.toLowerCase()) {
       if (!account.authenticated || account.walletAddress?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Sign in again to verify this Privy wallet.");
       throw new Error("Your Privy wallet is still connecting. Try again in a moment.");
@@ -67,7 +54,11 @@ export default function PrivyTransactionProvider({ children }: { children: React
     if (current.current.identity !== account.identity || current.current.address?.toLowerCase() !== wallet.toLowerCase() || current.current.verifiedWallet?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Your account or wallet changed. Return to the original wallet before continuing.");
 
     await embedded.switchChain(arcChain.id);
-    const approval = signTransaction({
+    // Privy owns the complete approval + broadcast lifecycle. Passing the
+    // nonce and gas estimate prevents a second request from being created if
+    // the wallet UI is reopened, while avoiding the fragile sign-then-RPC
+    // handoff that can lose the hash between those two promises.
+    const request = sendTransaction({
       from: wallet,
       to: transaction.to,
       data: transaction.data,
@@ -83,13 +74,9 @@ export default function PrivyTransactionProvider({ children }: { children: React
         buttonText: "Approve transaction",
       },
     });
-    const signed = await timeout(approval, PRIVY_APPROVAL_TIMEOUT, "Privy approval timed out. Reopen the wallet prompt and try again.");
-    const raw = signedPayload(signed);
-    if (!raw) throw new Error("Privy returned an invalid signed transaction. No transaction was broadcast.");
-
-    const broadcast = await timeout(client.sendRawTransaction({ serializedTransaction: raw }), ARC_BROADCAST_TIMEOUT, "Arc did not return a transaction hash. Check wallet activity before retrying.");
-    const hash = transactionHash(broadcast);
-    if (!hash) throw new Error("Arc did not return a valid transaction hash. Check wallet activity before retrying.");
+    const result = await timeout(request, PRIVY_APPROVAL_TIMEOUT, "Privy approval timed out. Reopen the wallet prompt and try again.");
+    const hash = transactionHash(result);
+    if (!hash) throw new Error("Privy returned no transaction hash. Check wallet activity before retrying.");
     return hash;
   }
 

@@ -17,15 +17,14 @@ const request: EmbeddedTransaction = { to: contract, data: "0x12345678", value: 
 const account = { identity: "creator-a", authenticated: true, walletAddress: wallet };
 let ready = true;
 let clientType = "privy";
-let signed: Array<{ input: Record<string, unknown>; options: Record<string, unknown> }>;
 let switched: number[];
-let signTransactionImpl: (input: Record<string, unknown>, options: Record<string, unknown>) => Promise<unknown>;
-let broadcastImpl: () => Promise<unknown>;
+let sent: Array<{ input: Record<string, unknown>; options: Record<string, unknown> }>;
+let sendTransactionImpl: (input: Record<string, unknown>, options: Record<string, unknown>) => Promise<unknown>;
 let value: EmbeddedSender | null;
 let renderer: ReactTestRenderer | undefined;
 const deps: Record<string, unknown> = {
-  "@privy-io/react-auth": { useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet, switchChain: async (chainId: number) => { switched.push(chainId); } }] }), useSignTransaction: () => ({ signTransaction: (input: Record<string, unknown>, options: Record<string, unknown>) => { signed.push({ input, options }); return signTransactionImpl(input, options); } }) },
-  "wagmi": { useAccount: () => ({ address: wallet }), usePublicClient: () => ({ sendRawTransaction: () => broadcastImpl() }) },
+  "@privy-io/react-auth": { useWallets: () => ({ ready, wallets: [{ walletClientType: clientType, address: wallet, switchChain: async (chainId: number) => { switched.push(chainId); } }] }), useSendTransaction: () => ({ sendTransaction: (input: Record<string, unknown>, options: Record<string, unknown>) => { sent.push({ input, options }); return sendTransactionImpl(input, options); } }) },
+  "wagmi": { useAccount: () => ({ address: wallet }) },
   "@/hooks/useArtiqAccount": { useArtiqAccount: () => ({ ...account }) },
   "@/hooks/useEmbeddedTransaction": require("../../hooks/useEmbeddedTransaction"),
   "@/lib/arcConfig": { arcChain: { id: 5042002 } },
@@ -36,18 +35,18 @@ const output = { exports: {} as { default: typeof ProviderType } };
 new Function("require", "module", "exports", code)((name: string) => deps[name] ?? require(name), output, output.exports);
 function Consumer() { value = useEmbeddedTransaction(); return null; }
 function Harness() { return React.createElement(output.exports.default, null, React.createElement(Consumer)); }
-beforeEach(() => { ready = true; clientType = "privy"; signed = []; switched = []; signTransactionImpl = async () => ({ signature: `0x${"b".repeat(130)}` }); broadcastImpl = async () => hash; account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
+beforeEach(() => { ready = true; clientType = "privy"; sent = []; switched = []; sendTransactionImpl = async () => ({ hash }); account.identity = "creator-a"; account.authenticated = true; account.walletAddress = wallet; });
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; });
 
-test("Privy signs the exact Arc envelope and the Arc RPC broadcasts it", async () => {
+test("Privy approves and broadcasts the exact Arc envelope", async () => {
   await act(async () => { renderer = create(React.createElement(Harness)); });
   assert.equal(await value!.send(request, wallet), hash);
   assert.deepEqual(switched, [5042002]);
-  assert.deepEqual(signed, [{ input: { from: wallet, to: contract, data: request.data, value: request.value, nonce: 7, gasLimit: request.gas, chainId: 5042002 }, options: { address: wallet, uiOptions: { showWalletUIs: true, description: "Approve this Artic transaction on Arc Testnet.", buttonText: "Approve transaction" } } }]);
+  assert.deepEqual(sent, [{ input: { from: wallet, to: contract, data: request.data, value: request.value, nonce: 7, gasLimit: request.gas, chainId: 5042002 }, options: { address: wallet, uiOptions: { showWalletUIs: true, description: "Approve this Artic transaction on Arc Testnet.", buttonText: "Approve transaction" } } }]);
 });
 
-test("accepts a signed transaction response before broadcasting", async () => {
-  signTransactionImpl = async () => ({ signature: `0x${"c".repeat(130)}` });
+test("accepts Privy’s transaction response object", async () => {
+  sendTransactionImpl = async () => ({ hash });
   await act(async () => { renderer = create(React.createElement(Harness)); });
   assert.equal(await value!.send(request, wallet), hash);
 });
@@ -58,7 +57,7 @@ test("a stale Privy sender cannot sign after the account changes", async () => {
   account.identity = "creator-b";
   await act(async () => renderer!.update(React.createElement(Harness)));
   await assert.rejects(stale.send(request, wallet), /account or wallet changed/);
-  assert.equal(signed.length, 0);
+  assert.equal(sent.length, 0);
 });
 
 test("unverified wallets and an incorrect chain cannot open a signing request", async () => {
@@ -68,5 +67,5 @@ test("unverified wallets and an incorrect chain cannot open a signing request", 
   account.walletAddress = wallet;
   await act(async () => renderer!.update(React.createElement(Harness)));
   await assert.rejects(value!.send({ ...request, chainId: 1 }, wallet), /Arc Testnet/);
-  assert.equal(signed.length, 0);
+  assert.equal(sent.length, 0);
 });
