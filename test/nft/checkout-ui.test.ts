@@ -306,7 +306,7 @@ test("an older factory pauses phased creation before requesting the collection c
   Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true;
   tx.client = { readContract: async () => true, getTransactionReceipt: async () => ({ from: wallet, to: market, status: "success" }) };
   mintAccess.plan = { root: hash, frozenAt: new Date().toISOString(), guaranteedAllocation: 1, config: {
-    ultimateStart: "2027-01-01T10:00:00Z", fcfsStart: "2027-01-01T11:00:00Z", publicStart: "2027-01-01T12:00:00Z",
+    ultimateStart: "2099-01-01T10:00:00Z", fcfsStart: "2099-01-01T11:00:00Z", publicStart: "2099-01-01T12:00:00Z",
     ultimateLimit: 1, fcfsLimit: 1, publicLimit: 1, ultimatePrice: "1", fcfsPrice: "2",
   } };
   await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });
@@ -343,7 +343,7 @@ for (const kind of ["COLLECTIBLE", "EDITION", "SOULBOUND", "MEMBERSHIP"]) {
     Object.assign(account, { authenticated: true, identity: "creator", walletAddress: wallet }); tx.isConnected = true;
     tx.client = { readContract: async () => true, getTransactionReceipt: async () => ({ from: wallet, to: market, status: "success" }) };
     if (phased) mintAccess.plan = { root: hash, frozenAt: new Date().toISOString(), guaranteedAllocation: 3, config: {
-      ultimateStart: "2027-01-01T10:00:00Z", fcfsStart: "2027-01-01T11:00:00Z", publicStart: "2027-01-01T12:00:00Z",
+      ultimateStart: "2099-01-01T10:00:00Z", fcfsStart: "2099-01-01T11:00:00Z", publicStart: "2099-01-01T12:00:00Z",
       ultimateLimit: 1, fcfsLimit: 1, publicLimit: 1, ultimatePrice: "1", fcfsPrice: "2",
     } };
     await act(async () => { renderer = create(React.createElement(CollectionDetail, { id: item.id })); });

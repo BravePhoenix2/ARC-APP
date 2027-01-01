@@ -3,7 +3,9 @@ services:
     runtime: node
     name: artic-testnet
     plan: free
-    autoDeployTrigger: "off"
+    # Every validated commit is deployed so the public service cannot remain
+    # on a stale transaction bundle after a fix is pushed.
+    autoDeployTrigger: "commit"
     buildCommand: npm ci --include=dev && npm run build:render
     startCommand: npm run start:render
     # Omit healthCheckPath: use Render's default TCP probe, with no HTTP bypass.

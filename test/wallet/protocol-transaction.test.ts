@@ -99,7 +99,7 @@ test("Privy receives the exact contract calldata, native USDC value, gas and sel
   await act(async () => { renderer = create(React.createElement(Harness)); });
   await act(async () => transaction.run((write) => write(parameters as unknown as Parameters<typeof write>[0])));
   assert.equal(writes, 0, "embedded wallets must bypass the wagmi injected connector");
-  assert.deepEqual(submitted, { to: collection, data: encodeFunctionData(parameters), value: parameters.value, gas: BigInt(120_000), chainId: 5042002 });
+  assert.deepEqual(submitted, { to: collection, data: encodeFunctionData(parameters), value: parameters.value, gas: BigInt(120_000), nonce: 0, chainId: 5042002 });
   assert.equal(selected, walletA); assert.equal(transaction.hash, hash); assert.equal(transaction.unresolved, false);
 });
 

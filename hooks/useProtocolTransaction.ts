@@ -157,7 +157,7 @@ export function useProtocolTransaction() {
         saveRequest(request, after); setPhase("wallet");
         try {
           const hash = embedded?.address?.toLowerCase() === from.toLowerCase()
-            ? await embedded.send({ to: parameters.address, data, value: BigInt(request.value), gas, chainId: arcChain.id }, from)
+            ? await embedded.send({ to: parameters.address, data, value: BigInt(request.value), gas, nonce, chainId: arcChain.id }, from)
             : await forwardWrite({ ...parameters, account: from, gas });
           if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new Error("The wallet did not return a transaction hash. Check its activity before continuing.");
           request = { ...request, hash };
