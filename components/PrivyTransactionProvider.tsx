@@ -1,6 +1,6 @@
 "use client";
 
-import { useModalStatus, useWallets } from "@privy-io/react-auth";
+import { useModalStatus, useSendTransaction, useWallets } from "@privy-io/react-auth";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { useArtiqAccount } from "@/hooks/useArtiqAccount";
@@ -22,6 +22,7 @@ function extractTransactionHash(value: unknown): `0x${string}` | null {
 /** Mount only inside PrivyProvider. Embedded wallets use Privy's own approval flow. */
 export default function PrivyTransactionProvider({ children }: { children: ReactNode }) {
   const { wallets, ready } = useWallets();
+  const { sendTransaction } = useSendTransaction();
   const { isOpen: privyModalOpen } = useModalStatus();
   const { address } = useAccount();
   const account = useArtiqAccount();
@@ -42,15 +43,21 @@ export default function PrivyTransactionProvider({ children }: { children: React
     if (!account.authenticated || account.walletAddress?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Sign in again to verify this Privy wallet.");
     if (transaction.chainId !== arcChain.id) throw new Error("Select Arc Testnet before continuing.");
     if (current.current.identity !== account.identity || current.current.address?.toLowerCase() !== wallet.toLowerCase() || current.current.verifiedWallet?.toLowerCase() !== wallet.toLowerCase()) throw new Error("Your account or wallet changed. Return to the original wallet before continuing.");
-    // Use the selected embedded wallet's Privy provider directly. This avoids
-    // routing a Privy wallet through the browser-wallet connector and lets the
-    // provider own the approval UI and gas estimation.
+    // Use Privy's supported embedded-wallet transaction flow. It owns the
+    // approval sheet, transaction preparation and broadcast; a raw EIP-1193
+    // eth_sendTransaction call can return before the embedded approval UI is
+    // actually opened.
     await embedded.switchChain(arcChain.id);
-    const provider = await embedded.getEthereumProvider();
-    const request = provider.request({
-      method: "eth_sendTransaction",
-      params: [{ from: wallet, to: transaction.to, data: transaction.data, value: `0x${transaction.value.toString(16)}`, gas: `0x${transaction.gas.toString(16)}` }],
-    }) as Promise<unknown>;
+    const request = sendTransaction({
+      from: wallet,
+      to: transaction.to,
+      data: transaction.data,
+      value: transaction.value,
+      chainId: transaction.chainId,
+    }, {
+      address: wallet,
+      uiOptions: { showWalletUIs: true, description: "Review this Artic transaction on Arc Testnet.", buttonText: "Confirm transaction" },
+    });
     // Privy can close its sheet without settling the promise when the embedded
     // wallet rejects the request before it reaches the approval screen. Detect
     // that transition so the page unblocks; the caller has already saved the
